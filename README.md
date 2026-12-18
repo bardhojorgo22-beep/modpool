@@ -1,45 +1,25 @@
 # Modpool
 
-**Pool money, get mods built.** All-or-nothing crowdfunding for game mods and in-game items on the [Fiber Network](https://github.com/nervosnetwork/fiber) (CKB). Every pledge is a Fiber **hold invoice**: the money is locked, not spent. If the goal is reached by the deadline, every pledge settles and the creator is paid. If it's missed, every hold is cancelled and backers get their money back in about 120 ms.
+**Pool money, get mods built.** All-or-nothing crowdfunding for game mods on the [Fiber Network](https://github.com/nervosnetwork/fiber) (CKB), where every pledge is a Fiber **hold invoice**.
 
-The item being funded is built in front of you on a 3D **assembly bench**. Each real pledge lands as an energy comet and a holographic part flies into place. At the goal, the parts lock together with a settlement burst and the finished item spins in a showcase pose. If the deadline passes first, the parts are ejected, the room dims and a refund ticker runs.
+**▶ [Hosted demo: modpool.vercel.app](https://modpool.vercel.app)** (simulated pledges, clearly badged) · **[Live-node evidence: EVIDENCE.md](EVIDENCE.md)** · MIT
 
-![bench](docs/shots/campaign-showcase.png)
+![Modpool assembly bench: pledges dock as parts, the goal locks and settles, a missed deadline ejects and refunds](docs/shots/hero.gif)
 
-## The problem
+<sub>Captured from demo mode (simulated pledges; note the "Simulated" badges). The same scene runs from real invoice states in live mode, shown [below](#live-mode-on-real-fiber-nodes).</sub>
 
-Mod communities run on many small backers, and many creators can't use Stripe or PayPal at all (age, region, or a platform that bans their content type). Cards also make small pledges uneconomic: fixed fees eat a big share of a 2-unit pledge, and refunding a failed campaign costs money again. Existing crowdfunding is custodial: a platform holds the money and decides.
+Creators post one concrete goal ("10 new swords", "a mining rework"). Backers pledge small amounts, and each pledge is a hold invoice on the creator's Fiber node, so the money is **locked in the channel, not spent**. When the goal is reached by the deadline, the server reveals every pledge's secret and all holds settle to the creator. When the deadline is missed, every hold is cancelled and the funds go straight back. There are no refund requests and no chargebacks, and no platform account holds the money. While it happens, the funded item assembles on a 3D bench that is driven by the real invoice states: a part docks for each `Received` pledge, the item locks on settlement, and parts eject on refund.
 
-## Audience
+### What has been demonstrated on real nodes (fnn v0.10.1, CKB testnet)
 
-- **Game-mod creators** who want to fund one concrete thing ("10 new swords", "a shield set", "a mining rework") from their community, and can't, or don't want to, go through a card processor.
-- **Backers** who'll chip in a little if they're sure it comes back when the project doesn't happen.
+| | Result | Source |
+|---|---|---|
+| Live end-to-end through the app: **A** goal reached → all settled · **B** deadline missed → all refunded · **C** backer vote reaches a majority → all settled · **D** 50% is not a majority → all refunded | **4/4 PASS**, each hash checked on both nodes | [EVIDENCE.md, stretch run](EVIDENCE.md#stage-1-stretch-approval-mode-fresh-clone-run-pass) |
+| Hold invoice: settle · cancel after `Received` · 3 invoices resolving independently | **PASS** | [EVIDENCE.md, 0d–0f](EVIDENCE.md#0d--0e--0f-hold-invoice-tests) |
+| Pledge locked (pay → `Received`) / settled / refunded, p50 | **127 ms / 34 ms / 119 ms** | [EVIDENCE.md, 0g](EVIDENCE.md#0g-latency-and-throughput-2-local-nodes-direct-channel) |
+| Unit tests (state machine + engine) | **32/32 pass** | `npx vitest run` |
 
-## How it works
-
-1. **Pledge.** The creator's node issues a hold invoice for `sha256(K)`, where K is a fresh random secret. The backer pays it. The funds are now locked in the channel (`Received`), and the creator can't claim them without K.
-2. **Goal reached.** The server reveals each K (`settle_invoice`). Every hold settles (`Paid`) and the creator is paid.
-3. **Deadline missed.** The server cancels each hold (`cancel_invoice`). Every payment fails back to the backer (`Cancelled`), with no chargebacks and no fees to claw back.
-
-Settled and cancelled pledges are fully independent per invoice (EVIDENCE.md test c).
-
-**Optional: backer-approved release.** A creator can choose *Backers approve release* when starting a campaign. Reaching the goal then doesn't settle anything. The campaign enters `approving`, every pledge stays `Received` (locked), and the creator is paid only when backers holding a **strict majority of the held amount** approve within the approval window. No majority in time means every hold is cancelled. The live e2e checks on node C that the invoices are still `Received` during the vote (EVIDENCE.md, cases C and D).
-
-## The hard thing
-
-**Real conditional settlement across N independent hold invoices, driving the scene from real invoice states.**
-
-One campaign = N separate hold invoices from N backers. They must be settled together or cancelled together, with no half-states left behind. Nodes can be slow, RPCs fail, payments land late. Modpool handles this with:
-
-- **A pure state machine** (`src/lib/machine.ts`). Pledges mirror Fiber's invoice status (`Open → Received → Paid | Cancelled | Expired`), final states are sticky, and the campaign decision is all-or-nothing.
-- **A reconcile loop** (`src/lib/engine.ts`). It polls every live invoice on the creator node, advances campaigns, and **retries settle/cancel with backoff until every pledge reaches a final state**. Late pledges on a settled campaign are still settled; stale unpaid invoices are withdrawn.
-- **The scene takes no orders from timers.** The server pushes a snapshot over **server-sent events** after every real invoice-state change. The bench diffs pledge states: `Received` → a comet and a docking part; campaign `settling` → lock and burst; `refunding` → eject, plus a refund comet per `Cancelled` pledge.
-
-Things we found and designed around (details in EVIDENCE.md):
-
-- fnn caps a channel at **125 in-flight TLCs**, so a campaign holds at most **100** pledges per channel.
-- After hundreds of cancelled payments, `send_payment` pathfinding started refusing amounts ≥ ~0.1 CKB on a healthy direct channel. Live pledges therefore pay over an **explicit one-hop route** (`build_router` + `send_payment_with_router`).
-- `cancel_invoice` **does** work on a `Received` hold invoice in v0.10.1 (the RPC docs say `Open` only). The refund path relies on this, and it is tested.
+The latencies were measured between **two local nodes over one direct channel** (N=20 sequential pledges at 0.1 CKB). They are not multi-hop or public-network figures.
 
 ## Real vs mocked
 
@@ -54,18 +34,48 @@ Things we found and designed around (details in EVIDENCE.md):
 | Home-page hero animation | **Simulated preview loop** (labelled) | **Simulated preview loop** (labelled) |
 | Backer identity / wallet | Handle only; payments come from node B | Handle only |
 | Latency numbers shown on the home page | **Measured** (EVIDENCE.md 0g) | Same measured numbers |
-| Backer approval votes | Real rule in the engine; approvals gate real `settle_invoice` calls. **No backer auth**: anyone on the page can approve for a listed pledge | Simulated |
+| Backer approval votes | Real rule in the engine; approvals gate real `settle_invoice` calls. **No backer auth** (see [limits](#trust-assumption-and-known-limits)) | Simulated |
 | Creator page totals | Sums of real invoice states (`Paid` = settled to the creator) | Simulated |
 
 Demo mode shows a **"Simulated"** badge in the header, on the stage, on the pledge box and on the demo controls. Live mode shows **"Live · Fiber testnet, real hold invoices"** with the node status.
 
-## Trust assumption
+## The hard thing
 
-**The Modpool server is trusted to follow the published rule.** It generates and holds every pledge's preimage K (in SQLite), and it alone decides to settle (goal reached) or cancel (deadline missed). Backers are protected against the creator: the creator can't take funds without the server revealing K. But a malicious server could settle a failed campaign, or reveal K early. Ways to reduce this trust later include backer-held secrets and threshold or escrowed preimages. Backer-approved release (built) moves the *release decision* to backers, but the server still holds K and enforces the vote, and the demo has no backer accounts, so approvals aren't authenticated. Hold invoices also have a hard upper bound: a hold can't outlive its TLC expiry (≤ 14 days), so funds are never locked forever.
+**Conditional settlement across N independent hold invoices, with the scene driven by real invoice states.**
+
+One campaign means N separate hold invoices from N backers. They must all settle or all cancel, with no half-states left behind, even though nodes can be slow, RPCs can fail and payments can land late.
+
+- **A pure state machine** (`src/lib/machine.ts`). Pledges mirror Fiber's invoice status (`Open → Received → Paid | Cancelled | Expired`). Final states are sticky, and the campaign decision is all-or-nothing.
+- **A reconcile loop** (`src/lib/engine.ts`). It polls every live invoice on the creator node, advances campaigns, and **retries settle/cancel with backoff until every pledge reaches a final state**. Late pledges on a settled campaign are still settled, and stale unpaid invoices are withdrawn.
+- **The scene takes no orders from timers.** After every real invoice-state change, the server pushes a snapshot over server-sent events. The bench compares pledge states with the previous snapshot:
+  - `Received` → a comet and a docking part
+  - campaign `settling` → lock and burst
+  - `refunding` → eject, plus a refund comet per `Cancelled` pledge
+
+Found on real nodes and designed around (details in EVIDENCE.md):
+
+- fnn caps a channel at **125 in-flight TLCs**: a 130-pledge burst held only 116. Modpool caps each campaign at **100 held pledges**.
+- After about 350 cancelled payments, `send_payment` pathfinding refused amounts ≥ ~0.1 CKB on a healthy direct channel. Live pledges therefore pay over an **explicit one-hop route** (`build_router` + `send_payment_with_router`).
+- `cancel_invoice` **does** work on a `Received` hold invoice in v0.10.1, although the RPC docs say `Open` only. The refund path relies on this, and it is tested.
+
+**Optional: backer-approved release.** A creator can choose *Backers approve release*. Reaching the goal then settles nothing. The campaign enters `approving` with every pledge still `Received` (locked). The creator is paid only if backers holding a **strict majority of the held amount** approve within the window; otherwise every hold is cancelled. Live e2e case C checks on node C that the invoices are still `Received` during the vote.
+
+## Trust assumption and known limits
+
+- **The Modpool server is trusted to follow the published rule.** It generates and stores every pledge's preimage K (in SQLite), and it alone decides to settle (goal reached) or cancel (deadline missed). Backers are protected against the *creator*, who can't take funds without K. They are not protected against a *malicious server*, which could settle a failed campaign or reveal K early. Ways to reduce this trust later are backer-held secrets and threshold or escrowed preimages.
+- **Approvals are not authenticated.** There are no backer accounts, so anyone on the page can approve on behalf of a listed pledge. The engine enforces the majority-by-amount rule, but voter identity (signatures or keys per backer) is the next step. The UI labels this too.
+- **Funds can't be locked forever.** A hold can't outlive its TLC expiry (≤ 14 days), so campaign deadlines are capped at 13 days.
+- **One backer node.** In live mode every pledge is paid by local node B; there is no backer wallet integration yet.
+
+## Live mode on real Fiber nodes
+
+![Live mode: real pledges from node B assembling the pickaxe, then settled](docs/shots/live-pair.jpg)
+
+<sub>Live mode at localhost:3200: pledges fired from the page as real hold invoices paid by node B, then settled from SSE snapshots (DEVLOG, 03:15–03:20).</sub>
 
 ## Run it
 
-Requirements: Node 20+, and for live mode, two fnn v0.10.1 nodes with a funded channel (see EVIDENCE.md, Stage 0).
+Requirements: Node 20+. For live mode you also need two fnn v0.10.1 nodes with a funded channel (see EVIDENCE.md, Stage 0).
 
 ```bash
 npm install
@@ -75,18 +85,27 @@ scripts/serve.sh build && scripts/serve.sh start
 # or: npm run dev
 
 # Live mode: real fnn nodes. http://localhost:3200
-scripts/nodes.sh start           # starts fnn B (backer, :8237) and C (creator, :8247)
+scripts/nodes.sh start           # fnn B (backer, :8237) and C (creator, :8247)
+scripts/nodes.sh status
 MODE=live scripts/serve.sh build && MODE=live scripts/serve.sh start
 
 # Tests
-npx vitest run                                # state machine + engine
-node scripts/live-e2e.mjs http://localhost:3200   # live: one campaign settled, one refunded, verified on both nodes
-node scripts/shots.mjs http://localhost:3100      # headless screenshots into docs/shots
+npx vitest run                   # state machine + engine (32 tests)
+npm run live:e2e                 # live cases A-D against :3200, verified on both nodes (~50 s)
+node scripts/shots.mjs http://localhost:3100   # headless screenshots into docs/shots
 ```
 
-The single switch is `NEXT_PUBLIC_MODPOOL_MODE=live|demo` (see `.env.example`). Live mode also reads `FNN_CREATOR_RPC`, `FNN_BACKER_RPC` and `MODPOOL_DB`.
+A single switch selects the mode: `NEXT_PUBLIC_MODPOOL_MODE=live|demo` (see `.env.example`). Live mode also reads `FNN_CREATOR_RPC`, `FNN_BACKER_RPC` and `MODPOOL_DB`. The hosted demo is a plain `next build` with no environment variables. Its API routes are not used, because the engine runs in the browser.
 
-For the video: `/c/<id>?stage` renders the bench full-screen with its HUD and no panel. On any campaign page, **Demo controls → Fire to goal / Fire 3 small / End deadline** (in live mode these fire **real** pledges from node B).
+Two shortcuts for recording:
+- `/c/<id>?stage` renders the bench full-screen.
+- On any campaign page, **Demo controls → Fire to goal / Fire 3 small / End deadline** (hotkeys F / S / E). In live mode these fire **real** pledges from node B.
+
+## Why this needs Fiber
+
+Mod communities run on many small backers, and many creators can't use Stripe or PayPal at all (age, region, or a platform that bans their content type). Cards make small pledges uneconomic: fixed fees eat a large share of a 2-unit pledge, and refunding a failed campaign costs money again. Existing crowdfunding is also custodial: a platform holds the money and decides. With Fiber, a pledge is one off-chain hold invoice and a refund is a cancel, with no custodian holding the funds in between.
+
+**For** game-mod creators who want to fund one concrete thing from their community, and for backers who'll chip in if they're sure the money comes back when the project doesn't happen.
 
 ## Architecture
 
