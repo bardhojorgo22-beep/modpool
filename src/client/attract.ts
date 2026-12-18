@@ -28,12 +28,12 @@ export function useAttractLoop(enabled = true) {
       for (let round = 0; alive; round++) {
         const item = ITEM_TYPES[round % ITEM_TYPES.length];
         const c = engine.createCampaign({ title: TITLES[item], creator: 'preview', item, goalCkb: 40, deadline: Date.now() + 3600_000 });
-        current = c.id;
         // Start part-way so the first seconds already show an assembly in progress.
         const start = round === 0 ? [6, 5, 4, 5] : [];
         for (const a of start) await engine.createPledge(c.id, { amountCkb: a, backer: randomBacker(), pay: true });
-        await sleep(260);
+        await sleep(170);
         await engine.tick();
+        current = c.id;
         setSnap(engine.snapshot(c.id));
         await sleep(round === 0 ? 900 : 1600);
         while (alive) {

@@ -14,7 +14,7 @@ export default function Home() {
     <div className="min-h-dvh">
       <Header />
       <section className="relative h-[86vh] min-h-[620px] overflow-hidden border-b hairline">
-        <BenchStage snap={preview} hud={false} className="absolute inset-0" />
+        <BenchStage snap={preview} hud={false} offsetX={0.17} className="absolute inset-0" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(5,7,11,0.92)_0%,rgba(5,7,11,0.55)_34%,rgba(5,7,11,0)_60%)]" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
         <div className="relative mx-auto flex h-full max-w-[1480px] flex-col justify-center px-5 lg:px-8">

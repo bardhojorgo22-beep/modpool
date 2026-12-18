@@ -6,7 +6,7 @@ import { MODE } from '@/lib/mode';
 import { ckb, ITEM_NAME } from './ui';
 
 /** Mounts the three.js bench and feeds it every snapshot. The scene never runs on a timer of its own. */
-export function BenchStage({ snap, hud = true, className = '' }: { snap?: CampaignSnapshot; hud?: boolean; className?: string }) {
+export function BenchStage({ snap, hud = true, className = '', offsetX = 0 }: { snap?: CampaignSnapshot; hud?: boolean; className?: string; offsetX?: number }) {
   const host = useRef<HTMLDivElement>(null);
   const bench = useRef<Bench | null>(null);
   const latest = useRef(snap);
@@ -26,7 +26,9 @@ export function BenchStage({ snap, hud = true, className = '' }: { snap?: Campai
         return;
       }
       b.onPhase = setPhase;
+      if (offsetX) b.setFraming(offsetX);
       bench.current = b;
+      (window as unknown as { __bench?: Bench }).__bench = b;
       if (latest.current) push(b, latest.current);
     });
     return () => { alive = false; b?.dispose(); bench.current = null; };
@@ -35,10 +37,12 @@ export function BenchStage({ snap, hud = true, className = '' }: { snap?: Campai
   useEffect(() => { if (bench.current && snap) push(bench.current, snap); }, [snap]);
 
   return (
-    <div className={`relative overflow-hidden bg-ink ${className}`}>
+    <div className={className}>
+     <div className="relative h-full w-full overflow-hidden bg-ink">
       <div ref={host} className="absolute inset-0" />
       {failed && <div className="absolute inset-0 grid place-items-center text-sm text-muted">WebGL is unavailable in this browser.</div>}
       {hud && snap && <Hud snap={snap} phase={phase} />}
+     </div>
     </div>
   );
 }
@@ -111,10 +115,10 @@ function Hud({ snap, phase }: { snap: CampaignSnapshot; phase: BenchPhase }) {
 
       {/* settlement stamp */}
       {showStamp && (
-        <div className="absolute inset-x-0 top-[17%] flex flex-col items-center">
+        <div className="absolute left-5 top-[30%] flex flex-col items-start lg:left-7">
           <div className="stamp font-display text-[13px] font-semibold uppercase text-gold/90">Goal reached</div>
-          <div className="stamp mt-2 font-display text-[54px] font-bold uppercase leading-none tracking-[0.22em] text-gold drop-shadow-[0_0_30px_rgba(255,217,138,0.45)] lg:text-[72px]">Funded</div>
-          <div className="rise mt-3 font-mono text-[11.5px] text-gold/75" style={{ animationDelay: '.5s' }}>
+          <div className="stamp mt-2 origin-left font-display text-[46px] font-bold uppercase leading-none tracking-[0.18em] text-gold drop-shadow-[0_0_30px_rgba(255,217,138,0.45)] lg:text-[60px]">Funded</div>
+          <div className="rise mt-3 max-w-[32ch] font-mono text-[11.5px] leading-relaxed text-gold/75" style={{ animationDelay: '.5s' }}>
             {t.counts.paid} hold invoice{t.counts.paid === 1 ? '' : 's'} settled on Fiber · creator paid {ckb(t.paid)} CKB
           </div>
         </div>
@@ -122,10 +126,10 @@ function Hud({ snap, phase }: { snap: CampaignSnapshot; phase: BenchPhase }) {
 
       {/* refund ticker */}
       {failing && (
-        <div className="absolute inset-x-0 top-[18%] flex flex-col items-center">
+        <div className="absolute left-5 top-[30%] flex flex-col items-start lg:left-7">
           <div className="rise font-display text-[13px] font-semibold uppercase tracking-[0.24em] text-refund/90">Deadline missed</div>
-          <div className="rise mt-2 font-display text-[40px] font-bold uppercase leading-none tracking-[0.14em] text-fg/90 lg:text-[52px]">{c.status === 'refunded' ? 'Everyone refunded' : 'Refunding'}</div>
-          <div className="rise mt-4 flex items-center gap-4 rounded-full border border-refund/30 bg-black/50 px-5 py-2 font-mono text-[12.5px] text-refund backdrop-blur">
+          <div className="rise mt-2 font-display text-[36px] font-bold uppercase leading-none tracking-[0.12em] text-fg/90 lg:text-[46px]">{c.status === 'refunded' ? 'Everyone refunded' : 'Refunding'}</div>
+          <div className="rise mt-4 flex items-center gap-4 rounded-full border border-refund/30 bg-black/50 px-4 py-2 font-mono text-[12px] text-refund backdrop-blur">
             <span className="tabular">{released}/{wereHeld} holds released</span>
             <span className="h-3 w-px bg-refund/30" />
             <span className="tabular">{ckb(refunded)} CKB returned</span>

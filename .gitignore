@@ -14,3 +14,4 @@ fiber-nodes/
 data/
 next-env.d.ts
 *.tsbuildinfo
+.run/

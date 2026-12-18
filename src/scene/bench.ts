@@ -69,8 +69,9 @@ interface Comet {
   done?: boolean;
 }
 
-const ITEM_Y = 1.08;
-const RING_R = 2.36;
+const ITEM_Y = 0.82;
+const PEDESTAL_SCALE = 0.8;
+const RING_R = 2.1;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
 const easeOutBack = (t: number) => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
@@ -85,7 +86,7 @@ export class Bench {
   private bloom: UnrealBloomPass;
   private vignette: ShaderPass;
   private reflector: Reflector;
-  private clock = new THREE.Clock();
+  private last = performance.now();
   private raf = 0;
   private disposed = false;
   private ro: ResizeObserver;
@@ -97,6 +98,8 @@ export class Bench {
   private item!: ItemSpec;
   private accent = COLORS.cyan.clone();
   private center = new THREE.Vector3();
+  private itemScale = 1;
+  private offsetX = 0;
 
   private particles: Particles;
   private comets: Comet[] = [];
@@ -140,6 +143,13 @@ export class Bench {
   private labelsEl: HTMLDivElement;
 
   onPhase?: (p: BenchPhase) => void;
+  private frames = 0;
+
+  /** Debug/screenshot helper: current scene state (exposed as window.__bench in the browser). */
+  debug() {
+    const count = (st: PartState) => this.parts.filter((p) => p.state === st).length;
+    return { phase: this.phase, status: this.status, arrived: +this.arrived.toFixed(3), docked: count('docked'), flying: count('flying'), floating: count('floating'), ejected: count('ejected'), comets: this.comets.length, frames: this.frames, time: +this.time.toFixed(2) };
+  }
 
   constructor(private host: HTMLElement) {
     const pr = Math.min(window.devicePixelRatio || 1, 2);
@@ -158,12 +168,12 @@ export class Bench {
     this.scene.fog = new THREE.FogExp2(COLORS.bg.getHex(), 0.035);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.9;
     pmrem.dispose();
 
     // ---- lights
     this.hemi = new THREE.HemisphereLight('#6f8fb8', '#05070b', 0.35);
-    this.key = new THREE.SpotLight('#e8f3ff', 90, 22, 0.42, 0.75, 1.6);
+    this.key = new THREE.SpotLight('#e8f3ff', 150, 22, 0.38, 0.7, 1.6);
     this.key.position.set(3.4, 8.2, 4.6);
     this.key.target.position.set(0, ITEM_Y + 1.1, 0);
     this.rimA = new THREE.PointLight('#38cfff', 26, 14, 1.8);
@@ -190,13 +200,15 @@ export class Bench {
     this.scene.add(wall);
 
     this.beamMat = beamMaterial();
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.7, 7.4, 64, 1, true), this.beamMat);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.45, 7.4, 64, 1, true), this.beamMat);
     beam.position.y = 3.75;
     this.scene.add(beam);
 
     this.buildPedestal();
 
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.52, 256, 1), ringMaterial());
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.95, 2.24, 256, 1), ringMaterial());
+    this.ring.material.uniforms.uInner.value = 1.95;
+    this.ring.material.uniforms.uOuter.value = 2.24;
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.012;
     this.ring.renderOrder = 2;
@@ -220,7 +232,7 @@ export class Bench {
     // ---- post
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.95, 0.62, 0.12);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.85, 0.55, 0.32);
     this.composer.addPass(this.bloom);
     this.vignette = new ShaderPass(VignetteShader);
     this.composer.addPass(this.vignette);
@@ -265,6 +277,7 @@ export class Bench {
     disk.rotation.x = -Math.PI / 2;
     disk.position.y = 0.893;
     g.add(base, mid, top, rim, rim2, midLine, disk);
+    g.scale.set(PEDESTAL_SCALE, PEDESTAL_SCALE * 0.92, PEDESTAL_SCALE);
     this.scene.add(g);
   }
 
@@ -294,10 +307,13 @@ export class Bench {
     this.item = buildItem(type);
     this.accent = new THREE.Color(this.item.accent);
     this.center.set(0, this.item.height / 2, 0);
+    this.itemScale = 2.75 / this.item.height;
+    this.root.scale.setScalar(this.itemScale);
+    this.blueprintGroup.scale.setScalar(this.itemScale);
     const n = this.item.parts.length;
     this.parts = this.item.parts.map((spec, index) => {
       const solidMat = new THREE.MeshStandardMaterial({
-        color: COLORS.metal, metalness: 0.88, roughness: 0.3,
+        color: '#2b3546', metalness: 0.82, roughness: 0.26, envMapIntensity: 1.6,
         emissive: spec.accent ? this.accent : new THREE.Color(0), emissiveIntensity: spec.accent ? 2.4 : 0,
         transparent: true, opacity: 1,
       });
@@ -319,7 +335,7 @@ export class Bench {
       const p: PartRT = {
         spec, index, obj, solid, solidMat, edges, edgeMat, holo, holoMat, blueprint: bp,
         state: 'floating', t: 0, dur: 0.95, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(),
-        orbit: { a, r: 1.75 + (index % 3) * 0.22, h: 0.25 + ((index * 0.618) % 1) * (this.item.height + 0.2), speed: 0.11 + (index % 4) * 0.012, spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.9), seed: Math.random() * 10 },
+        orbit: { a, r: (1.25 + (index % 3) * 0.16) / this.itemScale * 1.25, h: 0.15 + ((index * 0.618) % 1) * (this.item.height * 0.95), speed: 0.11 + (index % 4) * 0.012, spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.9), seed: Math.random() * 10 },
         flash: 0, holoLevel: 1, solidLevel: 0, appear: 0, vel: new THREE.Vector3(), angVel: new THREE.Vector3(),
       };
       return p;
@@ -407,11 +423,13 @@ export class Bench {
   private launchComet(frac: number, backer: string, amount: number, refund: boolean, delay: number) {
     const a = Math.random() * Math.PI * 2;
     const ringPt = new THREE.Vector3(Math.sin(a) * RING_R, 0.05, Math.cos(a) * RING_R);
-    const target = new THREE.Vector3(0, ITEM_Y + this.item.height * 0.55, 0);
+    const target = new THREE.Vector3(0, ITEM_Y + this.item.height * 0.55 * this.itemScale, 0);
     const from = refund ? target.clone() : ringPt;
     const to = refund ? ringPt.clone().multiplyScalar(1.9).setY(0.3) : target;
     const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 1.6, 0)).add(ringPt.clone().multiplyScalar(0.35));
-    const c: Comet = { from, ctrl, to, t: 0, dur: refund ? 1.1 : 0.85, delay, color: refund ? COLORS.refund.clone() : this.accent.clone(), refund, frac, labelPos: ringPt.clone().setY(0.35), labelAge: 0 };
+    const c: Comet = { from, ctrl, to, t: 0, dur: refund ? 1.1 : 0.85, delay, color: refund ? COLORS.refund.clone() : this.accent.clone(), refund, frac, labelPos: ringPt.clone().multiplyScalar(1.12).setY(refund ? 0.9 : 0.55), labelAge: 0 };
+    const live = this.comets.filter((x) => x.label);
+    if (live.length >= 3) { live[0].label?.remove(); live[0].label = undefined; }
     const ckb = amount / 1e8;
     const el = document.createElement('div');
     el.className = `bench-label ${refund ? 'is-refund' : ''}`;
@@ -441,7 +459,7 @@ export class Bench {
         p.solidLevel = 0;
         p.holoLevel = 0.3;
       } else if (p.solidLevel > 0.5) {
-        this.particles.burst(p.obj.position.clone().add(this.root.position), 10, COLORS.refund, 1.4, 0.06, 0.9);
+        this.particles.burst(this.root.localToWorld(p.obj.position.clone()), 10, COLORS.refund, 1.4, 0.06, 0.9);
       }
     }
   }
@@ -457,8 +475,13 @@ export class Bench {
   private loop = () => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const nowMs = performance.now();
+    // Real browsers: clamp to 50 ms. Headless capture sets window.__benchMaxDt to keep real-time positions at low fps.
+    const maxDt = (window as unknown as { __benchMaxDt?: number }).__benchMaxDt ?? 0.05;
+    const dt = Math.min((nowMs - this.last) / 1000, maxDt);
+    this.last = nowMs;
     this.time += dt;
+    this.frames++;
     this.update(dt);
     this.composer.render(dt);
   };
@@ -506,7 +529,7 @@ export class Bench {
           }
         }
       }
-      if (c.done && c.labelAge > 1.9) { c.label?.remove(); this.comets.splice(i, 1); }
+      if (c.done && c.labelAge > 1.6) { c.label?.remove(); this.comets.splice(i, 1); }
     }
     const flying = this.comets.some((c) => !c.done);
 
@@ -560,7 +583,7 @@ export class Bench {
     const accentNow = this.accent.clone().lerp(COLORS.gold, this.success * 0.85).lerp(COLORS.refund, this.dim * 0.8);
     for (const p of this.parts) {
       p.flash = Math.max(0, p.flash - dt * 2.2);
-      if (p.appear < 1) p.appear = clamp01((this.time - this.appearClock - 0.5 - p.index * 0.06) / 0.5);
+      if (p.appear < 1) p.appear = clamp01((this.time - this.appearClock - 0.1 - p.index * 0.05) / 0.45);
       if (p.state === 'floating') {
         this.floatTransform(p, tmpP);
         p.obj.position.lerp(tmpP, 1 - Math.exp(-4 * dt));
@@ -575,7 +598,7 @@ export class Bench {
         p.obj.position.copy(quadBezier(p.from, ctrl, tmpP, k));
         p.obj.quaternion.copy(p.fromQ).slerp(tmpQ, k);
         if (p.t > 0) {
-          const wp = p.obj.position.clone().add(this.root.position);
+          const wp = this.root.localToWorld(p.obj.position.clone());
           this.particles.emit({ pos: wp, vel: new THREE.Vector3((Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.2), color: this.accent, life: 0.7, size: 0.055, drag: 2 });
           this.particles.emit({ pos: wp, color: this.accent, life: 0.45, size: 0.1, drag: 3 });
         }
@@ -583,13 +606,13 @@ export class Bench {
           p.state = 'docked';
           p.flash = 1.4;
           this.pulse = Math.max(this.pulse, 0.7);
-          this.particles.burst(p.obj.position.clone().add(this.root.position), 22, new THREE.Color(1, 1, 1).lerp(this.accent, 0.5), 1.1, 0.05, 0.7);
+          this.particles.burst(this.root.localToWorld(p.obj.position.clone()), 22, new THREE.Color(1, 1, 1).lerp(this.accent, 0.5), 1.1, 0.05, 0.7);
         }
       } else if (p.state === 'docked') {
         this.slotTransform(p, tmpP, tmpQ);
         p.obj.position.copy(tmpP);
         p.obj.quaternion.copy(tmpQ);
-        p.holoLevel = damp(p.holoLevel, 0, 7, dt);
+        p.holoLevel = damp(p.holoLevel, 0.14 - this.success * 0.1, 7, dt);
         p.solidLevel = damp(p.solidLevel, 1, 9, dt);
       } else if (p.state === 'ejected') {
         p.t += dt;
@@ -610,9 +633,9 @@ export class Bench {
       p.solidMat.opacity = p.solidLevel * ap;
       p.solidMat.depthWrite = p.solidLevel > 0.9;
       p.solidMat.emissive.copy(p.spec.accent ? accentNow : new THREE.Color(1, 1, 1).lerp(accentNow, 0.5));
-      p.solidMat.emissiveIntensity = (p.spec.accent ? 2.4 + this.success * 1.6 : 0) * (1 - this.dim * 0.7) + fl * 1.2;
-      p.edgeMat.color.copy(accentNow).multiplyScalar(1.4 + fl * 2 + this.success * 0.6);
-      p.edgeMat.opacity = (0.3 + 0.5 * Math.max(p.solidLevel, p.holoLevel)) * ap * (1 - this.dim * 0.5);
+      p.solidMat.emissiveIntensity = (p.spec.accent ? 2.2 + this.success * 0.6 : 0) * (1 - this.dim * 0.7) + fl * 1.2;
+      p.edgeMat.color.copy(accentNow).multiplyScalar(1.7 + fl * 2.5 - this.success * 0.5);
+      p.edgeMat.opacity = (0.35 + 0.6 * Math.max(p.solidLevel, p.holoLevel)) * ap * (1 - this.dim * 0.5);
       p.holo.visible = p.holoLevel > 0.01;
       p.holoMat.uniforms.uOpacity.value = p.holoLevel * ap * (p.state === 'ejected' ? 0.8 + 0.2 * Math.sin(t * 17 + p.orbit.seed) : 1);
       p.holoMat.uniforms.uTime.value = t;
@@ -647,17 +670,18 @@ export class Bench {
     const power = this.introT < 0.7 ? (Math.sin(this.introT * 60) > -0.2 ? 1 : 0.25) * clamp01(this.introT / 0.5) : 1;
     const dimK = 1 - this.dim * 0.62;
     this.flash = Math.max(0, this.flash - dt * 1.8);
-    this.key.intensity = 90 * power * dimK * (1 + this.success * 0.35);
+    this.key.intensity = 150 * power * dimK * (1 + this.success * 0.15);
     this.key.color.set('#e8f3ff').lerp(new THREE.Color('#fff0d6'), this.success * 0.7);
     this.rimA.intensity = 26 * power * dimK;
     this.rimB.intensity = 22 * power * dimK;
     this.rimA.color.copy(this.accent).lerp(COLORS.refund, this.dim * 0.6);
-    this.core.position.set(0, this.root.position.y + this.item.height * 0.55, 0);
-    this.core.intensity = (3 + this.flash * 18 + this.success * 6) * dimK * power;
+    this.core.position.set(0, this.root.position.y + this.item.height * 0.55 * this.itemScale, 0);
+    this.core.intensity = (3 + this.flash * 18 + this.success * 2) * dimK * power;
     this.core.color.copy(accentNow);
     this.hemi.intensity = 0.35 * dimK;
     this.renderer.toneMappingExposure = (1.05 - this.dim * 0.38) * (0.35 + 0.65 * power);
-    this.bloom.strength = 0.95 + this.flash * 0.6 + this.success * 0.15 - this.dim * 0.3;
+    this.bloom.strength = 0.85 + this.flash * 0.7 - this.success * 0.1 - this.dim * 0.25;
+    this.bloom.threshold = 0.32 + this.success * 0.12;
     this.floorMat.uniforms.uTime.value = t;
     this.floorMat.uniforms.uDim.value = this.dim;
     (this.floorMat.uniforms.uColor.value as THREE.Color).copy(accentNow);
@@ -667,9 +691,9 @@ export class Bench {
     this.beamMat.uniforms.uIntensity.value = (0.1 + this.success * 0.08 + this.flash * 0.05) * dimK * power;
     (this.beamMat.uniforms.uColor.value as THREE.Color).set('#9fdcff').lerp(COLORS.gold, this.success * 0.6);
     this.projector.uniforms.uTime.value = t;
-    this.projector.uniforms.uLevel.value = (0.8 + this.pulse * 1.2) * dimK * power;
+    this.projector.uniforms.uLevel.value = (0.45 + this.pulse * 1.0) * dimK * power;
     (this.projector.uniforms.uColor.value as THREE.Color).copy(accentNow);
-    this.rimTop.color.copy(accentNow).multiplyScalar((2.4 + this.pulse * 3) * dimK * power);
+    this.rimTop.color.copy(accentNow).multiplyScalar((1.3 + this.pulse * 2.5) * dimK * power);
     this.dust.rotation.y += dt * 0.03;
     (this.dust.material as THREE.PointsMaterial).opacity = 0.5 * dimK;
     this.vignette.uniforms.uTime.value = t;
@@ -679,18 +703,24 @@ export class Bench {
     // camera: intro dolly, slow orbit drift, pointer parallax, settle push-in, shake
     this.pointerS.lerp(this.pointer, 1 - Math.exp(-2.5 * dt));
     const ci = easeOutQuart(intro);
-    const dist = THREE.MathUtils.lerp(12.5, 7.2 - this.success * 0.6 + this.dim * 0.5, ci);
-    const ang = Math.sin(t * 0.11) * 0.22 + this.pointerS.x * 0.12 + (1 - ci) * 0.5;
-    const h = THREE.MathUtils.lerp(5.2, 2.45 + this.success * 0.1, ci) - this.pointerS.y * 0.25;
+    const dist = THREE.MathUtils.lerp(12.5, 7.1 - this.success * 0.5 + this.dim * 0.6, ci);
+    const ang = Math.sin(t * 0.11) * 0.2 + this.pointerS.x * 0.1 + (1 - ci) * 0.5;
+    const h = THREE.MathUtils.lerp(5.6, 3.2 + this.success * 0.1, ci) - this.pointerS.y * 0.22;
     this.shake = Math.max(0, this.shake - dt * 2.5);
     const sx = (Math.random() - 0.5) * this.shake * 0.08, sy = (Math.random() - 0.5) * this.shake * 0.08;
     this.camera.position.set(Math.sin(ang) * dist + sx, h + sy, Math.cos(ang) * dist);
-    this.camera.lookAt(0, ITEM_Y + 1.05 + this.success * 0.12, 0);
+    this.camera.lookAt(0, ITEM_Y + 1.12 + this.success * 0.15, 0);
+  }
+
+  /** Shift the subject sideways in frame (e.g. the hero, where text sits on the left). */
+  setFraming(offsetX: number) {
+    this.offsetX = offsetX;
+    this.resize();
   }
 
   private settleBurst() {
     this.burstDone = true;
-    const c = new THREE.Vector3(0, this.root.position.y + this.item.height * 0.5, 0);
+    const c = new THREE.Vector3(0, this.root.position.y + this.item.height * 0.5 * this.itemScale, 0);
     this.particles.burst(c, 420, COLORS.gold, 4.2, 0.08, 1.8);
     this.particles.burst(c, 220, new THREE.Color(1, 1, 1), 2.4, 0.05, 1.2);
     this.particles.burst(c, 160, this.accent, 3.2, 0.06, 1.5);
@@ -707,7 +737,7 @@ export class Bench {
     const v = world.clone().add(new THREE.Vector3(0, age * 0.35, 0)).project(this.camera);
     const r = this.host.getBoundingClientRect();
     const x = (v.x * 0.5 + 0.5) * r.width, y = (-v.y * 0.5 + 0.5) * r.height;
-    const o = age < 0.2 ? age / 0.2 : age > 1.4 ? Math.max(0, 1 - (age - 1.4) / 0.5) : 1;
+    const o = age < 0.2 ? age / 0.2 : age > 1.1 ? Math.max(0, 1 - (age - 1.1) / 0.45) : 1;
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     el.style.opacity = o.toFixed(3);
   }
@@ -717,7 +747,9 @@ export class Bench {
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
-    this.camera.fov = w / h < 1 ? 48 : 36;
+    this.camera.fov = w / h < 1 ? 46 : 34;
+    if (this.offsetX) this.camera.setViewOffset(w, h, -w * this.offsetX, 0, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     const pr = this.renderer.getPixelRatio();
     this.reflector.getRenderTarget().setSize(Math.round(w * pr * 0.5), Math.round(h * pr * 0.5));
