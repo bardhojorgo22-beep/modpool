@@ -7,6 +7,7 @@ _Draft written at 03:22 Tirana; updated through the night (see the bottom for th
 - **The live end-to-end passed on real nodes:** one campaign settled, one refunded, each verified independently on both fnn nodes (EVIDENCE.md).
 - **The 3D bench** assembles from real invoice states, locks with a gold settlement burst, and ejects and dims on refund.
 - **24 unit tests pass.**
+- **Stretch is merged.** Backer-approved release (funds stay locked at goal until a majority by amount approves; no majority → refund) and a creator page. Merged only after a fresh-clone run passed: 32 tests, both builds, and live e2e A/B/C/D all PASS.
 - **Nothing is pushed or deployed.** All work is committed on `main` in `~/Projects/modpool`.
 
 ## Status by step
@@ -20,7 +21,7 @@ _Draft written at 03:22 Tirana; updated through the night (see the bottom for th
 | 6 | Seeds (4 campaigns, one per item) + demo controls (Fire to goal / Fire 3 small / End deadline) + hotkeys F/S/E | ✅ |
 | 7 | Unit tests (24) + live e2e (settle + refund) with real output in EVIDENCE.md | ✅ |
 | 8 | Mid-point visual check with headless screenshots (`docs/shots/`) | ✅ first pass failed, fixed, then passed (see DEVLOG) |
-| 9 | Stretch (separate branch) | see below |
+| 9 | Stretch (`stretch` branch → merged after a fresh-clone run) | ✅ backer-approved release (live-tested), ✅ creator page `/creator/<name>`, ✅ per-pledge comets/labels, ✅ items per campaign, ✅ "Why Fiber" panel (home). ❌ milestone release skipped (DECISIONS #17) |
 
 ## Run the demo
 ```bash
@@ -37,7 +38,10 @@ scripts/serve.sh build && scripts/serve.sh start
 - **Clean full-screen bench:** open `http://localhost:3200/c/<id>?stage`, then press **F** (fire 7 real pledges to the goal), **S** (3 small pledges) or **E** (end the deadline → real refunds).
 - **Fresh campaigns:** create them at `/new`. Use the deadline presets (2 min / 10 min) for a refund shot.
 - **Seeded live campaigns:** `arc-9-blades`, `bastion-mk2`, `conduit-staff`, `deepcore-pick` (goals capped at 40 CKB).
-- **Proof:** `node scripts/live-e2e.mjs` prints the settle and refund run with node-side verification.
+- **Approval shot:** the `bastion-mk2` campaign in **demo** mode uses approval release. Press F → the goal is held and "Backers vote" appears → press A → it settles. In live mode, create one at `/new` with "Backers approve release".
+- **Clean live list for the video:** start live on a fresh DB, which reseeds the 4 campaigns: `MODE=live scripts/serve.sh stop; MODPOOL_DB=./data/video.db MODE=live scripts/serve.sh start`. The default live DB has old e2e campaigns in its list.
+- **Proof:** `node scripts/live-e2e.mjs` runs 4 cases (settle, refund, approval→settle, approval lapse→refund), each verified on both nodes. It takes about 50 s.
+- **Liquidity:** `node scripts/refill.mjs 50` moves 50 CKB from C back to B.
 
 ## Screenshots
 `docs/shots/`:
@@ -46,6 +50,7 @@ scripts/serve.sh build && scripts/serve.sh start
 - `refund-*.png`: eject → everyone refunded
 - `stage-*-{building,funded}.png`: all 4 items
 - `live-*.png`: live mode, real pledges
+- `approval-{voting,sparks,funded}.png`: backer-approved release
 
 ## Needs you
 1. **GitHub push.** The repo is local only. Create the `modpool` repo, then `git remote add origin … && git push -u origin main`.
@@ -57,10 +62,11 @@ scripts/serve.sh build && scripts/serve.sh start
 3. **Record the video** in live mode (see tips above).
 4. **Devpost/CKBoost submission text.** The README has problem, audience, the hard thing, and the real-vs-mocked table.
 
-## Biggest risks
+## Biggest risks (top 3 + one more)
 1. **Vercel build with `better-sqlite3` (native).** It should install from prebuilt binaries, and demo mode never loads it. If the Vercel build fails on it, move it to `optionalDependencies` or remove it from the demo deploy.
 2. **Channel liquidity / pathfinding.**
    - B has ~1,350 CKB. Each funded live campaign moves its goal (≤ 40 CKB) to C.
    - Live pledges use explicit routes, because pathfinding broke after many cancels.
    - If B runs low, C can pay B back: `node scripts/refill.mjs` (see below) or a keysend.
-3. **Judges only see the hosted demo (simulated).** The "real" story lives in the video, EVIDENCE.md and the live e2e logs. Make sure the video shows the LIVE badge, and the feed or a node terminal flipping to Settled/Refunded.
+3. **Approvals aren't authenticated** (no backer accounts). This is labelled in the UI and the README. If a judge asks, the answer is that the engine enforces the rule, and identity or signatures are the next step.
+4. **Judges only see the hosted demo (simulated).** The "real" story lives in the video, EVIDENCE.md and the live e2e logs. Make sure the video shows the LIVE badge, and the feed or a node terminal flipping to Settled/Refunded.
