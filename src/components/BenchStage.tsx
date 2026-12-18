@@ -1,0 +1,137 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import type { Bench, BenchPhase } from '@/scene/bench';
+import type { CampaignSnapshot } from '@/lib/types';
+import { MODE } from '@/lib/mode';
+import { ckb, ITEM_NAME } from './ui';
+
+/** Mounts the three.js bench and feeds it every snapshot. The scene never runs on a timer of its own. */
+export function BenchStage({ snap, hud = true, className = '' }: { snap?: CampaignSnapshot; hud?: boolean; className?: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const bench = useRef<Bench | null>(null);
+  const latest = useRef(snap);
+  const [phase, setPhase] = useState<BenchPhase>('intro');
+  const [failed, setFailed] = useState(false);
+  latest.current = snap;
+
+  useEffect(() => {
+    let alive = true;
+    let b: Bench | undefined;
+    import('@/scene/bench').then(({ Bench }) => {
+      if (!alive || !host.current) return;
+      try {
+        b = new Bench(host.current);
+      } catch {
+        setFailed(true);
+        return;
+      }
+      b.onPhase = setPhase;
+      bench.current = b;
+      if (latest.current) push(b, latest.current);
+    });
+    return () => { alive = false; b?.dispose(); bench.current = null; };
+  }, []);
+
+  useEffect(() => { if (bench.current && snap) push(bench.current, snap); }, [snap]);
+
+  return (
+    <div className={`relative overflow-hidden bg-ink ${className}`}>
+      <div ref={host} className="absolute inset-0" />
+      {failed && <div className="absolute inset-0 grid place-items-center text-sm text-muted">WebGL is unavailable in this browser.</div>}
+      {hud && snap && <Hud snap={snap} phase={phase} />}
+    </div>
+  );
+}
+
+function push(b: Bench, s: CampaignSnapshot) {
+  b.sync({ id: s.campaign.id, item: s.campaign.item, goal: s.campaign.goal, status: s.campaign.status, pledges: s.pledges.map((p) => ({ id: p.id, status: p.status, amount: p.amount, backer: p.backer })) });
+}
+
+function useCountUp(target: number, rate = 6) {
+  const [v, setV] = useState(target);
+  const cur = useRef(target);
+  useEffect(() => {
+    let raf = 0, last = performance.now();
+    const step = (t: number) => {
+      const dt = Math.min(0.05, (t - last) / 1000); last = t;
+      cur.current += (target - cur.current) * (1 - Math.exp(-rate * dt));
+      if (Math.abs(target - cur.current) < target * 1e-4 + 1) cur.current = target;
+      setV(cur.current);
+      if (cur.current !== target) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, rate]);
+  return v;
+}
+
+function Hud({ snap, phase }: { snap: CampaignSnapshot; phase: BenchPhase }) {
+  const { campaign: c, totals: t } = snap;
+  const held = useCountUp(t.held);
+  const refunded = useCountUp(t.refunded);
+  const pct = Math.min(999, Math.round((t.held / c.goal) * 100));
+  const success = c.status === 'settling' || c.status === 'settled';
+  const failing = c.status === 'refunding' || c.status === 'refunded';
+  const wereHeld = snap.pledges.filter((p) => p.receivedAt).length;
+  const released = snap.pledges.filter((p) => p.receivedAt && p.status === 'cancelled').length;
+  const showStamp = success && (phase === 'showcase');
+
+  return (
+    <div className="pointer-events-none absolute inset-0">
+      {/* top bar */}
+      <div className="absolute left-0 right-0 top-0 flex items-start justify-between p-5 lg:p-7">
+        <div className="rise">
+          <div className="eyebrow">{ITEM_NAME[c.item]} assembly bench</div>
+          <div className="mt-1 max-w-[46ch] font-display text-[15px] font-medium text-fg/90">{c.title}</div>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          {MODE === 'demo' ? (
+            <span className="sim-stripes rounded-md border border-[#ffbe5c]/50 px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#ffcf85]">Simulated pledges</span>
+          ) : (
+            <span className="rounded-md border border-mint/35 bg-black/40 px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-mint">Live · driven by real invoice states</span>
+          )}
+        </div>
+      </div>
+
+      {/* bottom-left numbers */}
+      <div className="absolute bottom-0 left-0 p-5 lg:p-7">
+        <div className="eyebrow">{success ? 'Settled to creator' : failing ? 'Held, now returning' : 'Held in hold invoices'}</div>
+        <div className="mt-1 flex items-baseline gap-2.5">
+          <span className={`font-display text-[44px] font-semibold leading-none tabular lg:text-[56px] ${success ? 'text-gold' : failing ? 'text-refund/90' : 'text-fg'}`}>{ckb(held, 1)}</span>
+          <span className="font-display text-lg text-muted tabular">/ {ckb(c.goal, 0)} CKB</span>
+        </div>
+        <div className="mt-2 flex items-center gap-3 font-mono text-[11.5px] text-muted">
+          <span className={success ? 'text-gold' : 'text-cyan'}>{pct}%</span>
+          <span className="h-3 w-px bg-white/15" />
+          <span>{t.backers} backer{t.backers === 1 ? '' : 's'}</span>
+          <span className="h-3 w-px bg-white/15" />
+          <span>{t.counts.received} held · {t.counts.paid} settled</span>
+        </div>
+      </div>
+
+      {/* settlement stamp */}
+      {showStamp && (
+        <div className="absolute inset-x-0 top-[17%] flex flex-col items-center">
+          <div className="stamp font-display text-[13px] font-semibold uppercase text-gold/90">Goal reached</div>
+          <div className="stamp mt-2 font-display text-[54px] font-bold uppercase leading-none tracking-[0.22em] text-gold drop-shadow-[0_0_30px_rgba(255,217,138,0.45)] lg:text-[72px]">Funded</div>
+          <div className="rise mt-3 font-mono text-[11.5px] text-gold/75" style={{ animationDelay: '.5s' }}>
+            {t.counts.paid} hold invoice{t.counts.paid === 1 ? '' : 's'} settled on Fiber · creator paid {ckb(t.paid)} CKB
+          </div>
+        </div>
+      )}
+
+      {/* refund ticker */}
+      {failing && (
+        <div className="absolute inset-x-0 top-[18%] flex flex-col items-center">
+          <div className="rise font-display text-[13px] font-semibold uppercase tracking-[0.24em] text-refund/90">Deadline missed</div>
+          <div className="rise mt-2 font-display text-[40px] font-bold uppercase leading-none tracking-[0.14em] text-fg/90 lg:text-[52px]">{c.status === 'refunded' ? 'Everyone refunded' : 'Refunding'}</div>
+          <div className="rise mt-4 flex items-center gap-4 rounded-full border border-refund/30 bg-black/50 px-5 py-2 font-mono text-[12.5px] text-refund backdrop-blur">
+            <span className="tabular">{released}/{wereHeld} holds released</span>
+            <span className="h-3 w-px bg-refund/30" />
+            <span className="tabular">{ckb(refunded)} CKB returned</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

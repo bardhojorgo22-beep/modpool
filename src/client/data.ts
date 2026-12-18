@@ -25,6 +25,7 @@ export interface DataSource {
   pledge(id: string, amountCkb: number, backer: string): Promise<void>;
   fire(id: string, count: number, toGoal: boolean): Promise<number>;
   create(input: Omit<CreateCampaignInput, 'id'>): Promise<Campaign>;
+  expire(id: string): Promise<void>;
   status(): Promise<NodeStatus>;
 }
 
@@ -85,6 +86,7 @@ const demoSource: DataSource = {
   },
   async create(input) { const d = demoEngine(); await d.ready; return d.engine.createCampaign(input); },
   async status() { return { mode: 'demo' }; },
+  async expire(id) { const d = demoEngine(); await d.ready; d.engine.expireNow(id); },
 };
 
 // ---------- live ----------
@@ -106,6 +108,7 @@ const liveSource: DataSource = {
   async fire(id, count, toGoal) { return (await api<{ firing: number }>(`/api/campaigns/${id}/fire`, { method: 'POST', body: JSON.stringify({ count, toGoal }) })).firing; },
   create: (input) => api('/api/campaigns', { method: 'POST', body: JSON.stringify(input) }),
   status: () => api('/api/status'),
+  async expire(id) { await api(`/api/campaigns/${id}/expire`, { method: 'POST', body: '{}' }); },
 };
 
 export const data: DataSource = MODE === 'live' ? liveSource : demoSource;

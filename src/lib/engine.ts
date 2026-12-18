@@ -125,6 +125,16 @@ export class CampaignEngine {
     return { pledge: publicPledge(p) };
   }
 
+  /** Demo control: move a funding campaign's deadline to now. The normal refund path then runs. */
+  expireNow(campaignId: string) {
+    const c = this.store.getCampaign(campaignId);
+    if (!c) throw new Error('campaign not found');
+    if (c.status !== 'funding') throw new Error(`campaign is ${c.status}`);
+    c.deadline = this.now();
+    this.store.putCampaign(c);
+    this.emit({ campaignId, kind: 'campaign', to: 'funding' });
+  }
+
   snapshot(campaignId: string): CampaignSnapshot | undefined {
     const campaign = this.store.getCampaign(campaignId);
     if (!campaign) return undefined;
