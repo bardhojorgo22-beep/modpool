@@ -11,3 +11,6 @@ out/
 fiber-nodes/
 **/ckb/key
 *.pw
+data/
+next-env.d.ts
+*.tsbuildinfo
