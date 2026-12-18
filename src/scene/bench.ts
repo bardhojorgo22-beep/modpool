@@ -451,6 +451,7 @@ export class Bench {
     const c: Comet = { from, ctrl, to, t: 0, dur: refund ? 1.1 : 0.85, delay, color: refund ? COLORS.refund.clone() : this.accent.clone(), refund, frac, labelPos: ringPt.clone().multiplyScalar(1.12).setY(refund ? 0.9 : 0.55), labelAge: 0 };
     const live = this.comets.filter((x) => x.label);
     if (live.length >= 3) { live[0].label?.remove(); live[0].label = undefined; }
+    c.labelPos = this.labelSlot();
     const ckb = amount / 1e8;
     const el = document.createElement('div');
     el.className = `bench-label ${refund ? 'is-refund' : ''}`;
@@ -475,7 +476,18 @@ export class Bench {
     el.innerHTML = `<b>&#10003; approved</b><span>${escapeHtml(backer)}</span>`;
     el.style.opacity = '0';
     this.labelsEl.appendChild(el);
-    this.comets.push({ from, ctrl, to, t: 0, dur: 0.8, delay, color: COLORS.gold.clone(), refund: false, frac: 0, label: el, labelPos: from.clone().multiplyScalar(1.12).setY(0.7), labelAge: 0 });
+    const live = this.comets.filter((x) => x.label);
+    if (live.length >= 3) { live[0].label?.remove(); live[0].label = undefined; }
+    this.comets.push({ from, ctrl, to, t: 0, dur: 0.8, delay, color: COLORS.gold.clone(), refund: false, frac: 0, label: el, labelPos: this.labelSlot(), labelAge: 0 });
+  }
+
+  /** Labels stack to the camera's right of the item, clear of the left-hand HUD, cycling through 3 slots. */
+  private labelCursor = 0;
+  private labelSlot() {
+    this.camera.updateMatrixWorld();
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize();
+    const slot = this.labelCursor++ % 3;
+    return right.multiplyScalar(RING_R * 1.05 + slot * 0.12).setY(ITEM_Y + 0.35 + slot * 0.62);
   }
 
   private ejectAll(instant: boolean) {
@@ -641,7 +653,7 @@ export class Bench {
           p.state = 'docked';
           p.flash = 1.4;
           this.pulse = Math.max(this.pulse, 0.7);
-          this.particles.burst(this.root.localToWorld(p.obj.position.clone()), 22, new THREE.Color(1, 1, 1).lerp(this.accent, 0.5), 1.1, 0.05, 0.7);
+          this.particles.burst(this.root.localToWorld(p.obj.position.clone()), 22, new THREE.Color(1, 1, 1).lerp(this.success > 0.01 ? COLORS.gold : this.accent, 0.5), 1.1, 0.05, 0.7);
         }
       } else if (p.state === 'docked') {
         this.slotTransform(p, tmpP, tmpQ);
@@ -674,7 +686,7 @@ export class Bench {
       p.holo.visible = p.holoLevel > 0.01;
       p.holoMat.uniforms.uOpacity.value = p.holoLevel * ap * (p.state === 'ejected' ? 0.8 + 0.2 * Math.sin(t * 17 + p.orbit.seed) : 1);
       p.holoMat.uniforms.uTime.value = t;
-      (p.holoMat.uniforms.uColor.value as THREE.Color).copy(p.state === 'ejected' ? COLORS.refund : this.accent);
+      (p.holoMat.uniforms.uColor.value as THREE.Color).copy(p.state === 'ejected' ? COLORS.refund : accentNow);
       p.blueprint.visible = p.state !== 'docked' && !failing;
       (p.blueprint.material as THREE.LineBasicMaterial).opacity = (0.05 + 0.05 * Math.sin(t * 2 + p.index)) * ap;
     }
@@ -762,7 +774,7 @@ export class Bench {
     const c = new THREE.Vector3(0, this.root.position.y + this.item.height * 0.5 * this.itemScale, 0);
     this.particles.burst(c, 420, COLORS.gold, 4.2, 0.08, 1.8);
     this.particles.burst(c, 220, new THREE.Color(1, 1, 1), 2.4, 0.05, 1.2);
-    this.particles.burst(c, 160, this.accent, 3.2, 0.06, 1.5);
+    this.particles.burst(c, 160, this.accent.clone().lerp(COLORS.gold, 0.55), 3.2, 0.06, 1.5);
     const su = this.shock.material.uniforms;
     su.uR.value = 0.6;
     su.uA.value = 1.2;
