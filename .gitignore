@@ -15,3 +15,4 @@ data/
 next-env.d.ts
 *.tsbuildinfo
 .run/
+.next-live/

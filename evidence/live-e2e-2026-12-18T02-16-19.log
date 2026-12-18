@@ -1,0 +1,23 @@
+02:15:53.890 live server http://localhost:3200 · fnn 0.10.1 · channel 0x5e72bb5516f262a5…
+02:15:53.901 before: B local 1375.49 CKB, C side 524.51 CKB
+02:15:53.907 A created ct0o6oa goal 6.5 CKB
+02:15:53.933 A pledge 2 CKB -> invoice issued + paid by node B in 25 ms, hash 0x91e93728caa70aefb72367415604cb71b75a317bbe153e4087bbe82d1601e12c
+02:15:53.950 A pledge 2 CKB -> invoice issued + paid by node B in 17 ms, hash 0x00acdf41adb082af10eaac02f3746d64c6f7fd2714d2dbeeaf32bd8d16bdabc9
+02:15:53.966 A pledge 2.5 CKB -> invoice issued + paid by node B in 16 ms, hash 0x6dc24a3564cba8be80cf8b98762297545ac1780bd440c9a90644a9b9cf64b16a
+02:15:54.199 A reached goal -> settling (291 ms after first pledge request)
+02:15:54.435 A settled: paid,paid,paid (527 ms total)
+02:15:54.443 after A: B local 1368.99 CKB (moved 6.5 CKB to creator)
+02:15:54.450 B created ccrvm5e goal 50 CKB, deadline in 25 s
+02:15:54.475 B pledge 1.5 CKB hash 0x42aa6c3d4f0ce3711fd7e8f5ae57861e7eecd8a0c4215458c85393f62a1ec247
+02:15:54.495 B pledge 2 CKB hash 0x49a1c54d60a2bb005123362b399e08999a27c02f6a4472dca81fc0a698649a5f
+02:16:06.844 B pledges held: B offered_tlc 3.5 CKB locked in channel
+02:16:19.719 B deadline passed -> refunded
+02:16:19.722 B refunded: cancelled,cancelled
+02:16:19.843 after B: B local 1368.99 CKB (change during B: 0 CKB)
+02:16:19.858 verify A 0x91e93728caa7… 2 CKB: C=Paid B=Success OK
+02:16:19.858 verify A 0x00acdf41adb0… 2 CKB: C=Paid B=Success OK
+02:16:19.858 verify A 0x6dc24a3564cb… 2.5 CKB: C=Paid B=Success OK
+02:16:19.858 verify B 0x42aa6c3d4f0c… 1.5 CKB: C=Cancelled B=Failed OK
+02:16:19.858 verify B 0x49a1c54d60a2… 2 CKB: C=Cancelled B=Failed OK
+02:16:19.859 RESULT A (goal reached, all settled, creator +6.5 CKB): PASS
+02:16:19.859 RESULT B (deadline missed, all refunded, backer balance unchanged): PASS

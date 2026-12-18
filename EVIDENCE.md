@@ -126,3 +126,41 @@ FNN_C_P2P=/ip4/127.0.0.1/tcp/8248/p2p/QmV47jF6npopbhMjz4bsF62z1yaxysEXQguhxnPHZM
 node scripts/gate/gate.mjs rebalance
 N=20 K=30 node scripts/gate/gate.mjs all
 ```
+
+---
+
+# Stage 1: live end-to-end through the Modpool app
+
+Real fnn v0.10.1 nodes, same channel as above. The **Modpool live server** (`MODE=live scripts/serve.sh start`, Next.js + SQLite + reconcile loop) is driven only through its HTTP API, and the outcome is then checked **independently** against both nodes' RPC (`get_invoice` on C, `get_payment` on B). Script: `scripts/live-e2e.mjs`. Raw output: `evidence/live-e2e-2026-12-18T02-16-19.{log,json}`.
+
+```
+live server http://localhost:3200 · fnn 0.10.1 · channel 0x5e72bb5516f262a5…
+before: B local 1375.49 CKB, C side 524.51 CKB
+A created ct0o6oa goal 6.5 CKB
+A pledge 2 CKB -> invoice issued + paid by node B in 25 ms, hash 0x91e93728…e12c
+A pledge 2 CKB -> invoice issued + paid by node B in 17 ms, hash 0x00acdf41…abc9
+A pledge 2.5 CKB -> invoice issued + paid by node B in 16 ms, hash 0x6dc24a35…b16a
+A reached goal -> settling (291 ms after first pledge request)
+A settled: paid,paid,paid (527 ms total)
+after A: B local 1368.99 CKB (moved 6.5 CKB to creator)
+B created ccrvm5e goal 50 CKB, deadline in 25 s
+B pledge 1.5 CKB hash 0x42aa6c3d…a1ec247
+B pledge 2 CKB hash 0x49a1c54d…8649a5f
+B pledges held: B offered_tlc 3.5 CKB locked in channel
+B deadline passed -> refunded
+B refunded: cancelled,cancelled
+after B: B local 1368.99 CKB (change during B: 0 CKB)
+verify A 0x91e93728caa7… 2 CKB: C=Paid B=Success OK
+verify A 0x00acdf41adb0… 2 CKB: C=Paid B=Success OK
+verify A 0x6dc24a3564cb… 2.5 CKB: C=Paid B=Success OK
+verify B 0x42aa6c3d4f0c… 1.5 CKB: C=Cancelled B=Failed OK
+verify B 0x49a1c54d60a2… 2 CKB: C=Cancelled B=Failed OK
+RESULT A (goal reached, all settled, creator +6.5 CKB): PASS
+RESULT B (deadline missed, all refunded, backer balance unchanged): PASS
+```
+
+Note: the "pledges held" line in this run was printed about 12 s after the pledges. A script bug (waiting for zero in-flight TLCs while they were deliberately held) caused the delay; it was fixed after this run. The node results are unaffected.
+
+## Unit tests (state machine + engine)
+
+`npx vitest run`: 24 tests in 2 files, all passing (`tests/machine.test.ts`, `tests/engine.test.ts`). They cover the Fiber status mapping, sticky final states, the all-or-nothing decision (including goal reached exactly at the deadline), unpaid invoices being withdrawn, a late pledge on a settled campaign, retry of a failing settle via the reconcile loop, the per-channel cap, and event ordering.
