@@ -1,0 +1,27 @@
+01:41:46.108 === TEST A: hold -> Received -> settle
+01:41:46.168 invoice 0x2349a377572762b4… status Open
+01:41:46.236 B paid; C status Received after 56 ms; payer status Inflight
+01:41:46.240 while held: B local=1386.49 CKB, B remote(C)=513.51 CKB, B offered_tlc=1 CKB
+01:41:46.361 payer Success 4 ms after settle_invoice; invoice Paid on C after 119 ms
+01:41:46.366 settled; C status Paid payer Success after 4 ms
+01:41:46.366 after: B local=1385.49 CKB, B remote(C)=514.51 CKB, B offered_tlc=0 CKB
+01:41:46.366 B local moved by 1 CKB -> PASS
+01:41:46.367 === TEST B: hold -> Received -> cancel_invoice
+01:41:46.503 B paid; C status Received after 117 ms
+01:41:46.509 while held: B local=1385.49 CKB, B remote(C)=514.51 CKB, B offered_tlc=1 CKB
+01:41:46.637 cancel returned Cancelled ; C status Cancelled ; payer Failed after 118 ms
+01:41:46.637 after: B local=1385.49 CKB, B remote(C)=514.51 CKB, B offered_tlc=0 CKB
+01:41:46.637 B local restored exactly: true -> PASS
+01:41:46.637 === TEST C: 3 hold invoices per campaign, mixed / all-settle / all-cancel
+01:41:46.951 mixed all paid, statuses: Received,Received,Received
+01:41:47.056 mixed final: Paid,Paid,Cancelled | moved 3 CKB, expected 3 -> PASS
+01:41:47.390 allSettled all paid, statuses: Received,Received,Received
+01:41:47.565 allSettled final: Paid,Paid,Paid | moved 6 CKB, expected 6 -> PASS
+01:41:47.905 allCancelled all paid, statuses: Received,Received,Received
+01:41:48.093 allCancelled final: Cancelled,Cancelled,Cancelled | moved 0 CKB, expected 0 -> PASS
+01:41:48.094 === LATENCY: N sequential pledges + throughput burst
+01:41:53.016 {"create_invoice_ms":{"min":2,"p50":2,"max":3},"pay_to_Received_ms":{"min":97,"p50":127,"max":137},"settle_to_payer_Success_ms":{"min":32,"p50":34,"max":36},"cancel_to_payer_Failed_ms":{"min":116,"p50":119,"max":150}}
+01:41:53.305 burst: 30/30 held in 258 ms -> 6967 pledges/min (held, concurrent)
+01:41:53.617 burst cancel-all: 30/30 confirmed in 312 ms 
+01:41:53.620 after burst: B local=1375.49 CKB, B remote(C)=524.51 CKB, B offered_tlc=0 CKB
+RESULTS {"a":{"pass":true,"paymentHash":"0x2349a377572762b4ad57cd37f062f057ae7d4bc84c0fafe22e4b2977945f80cd","received_ms":56.02838399999999,"settle_ms":3.860303999999985,"final":"Paid"},"b":{"pass":true,"mode":"cancel_invoice after Received","paymentHash":"0x591f0ab72d6fe1ecc8caf83b9de4ef045bf5427a991d3d40c2f6e25954eed0fa","cancel_ms":118.433855,"final":"Cancelled"},"c":{"pass":true,"runs":{"mixed":{"pass":true,"statuses":["Paid","Paid","Cancelled"],"moved_ckb":3,"expected_ckb":3,"hashes":["0x4c49b7d989433573dc2902231adf7ac6a6a853eeaf7b101e21d2c52616bedf2c","0xae427f6048b01119a3da419dbac4b5e280f0f7cb60843064af68b23b28eceebb","0x667947c4447fa1410cfbb1dc308a341eac6b2a38d0bc2e92c0c6afb887901d51"]},"allSettled":{"pass":true,"statuses":["Paid","Paid","Paid"],"moved_ckb":6,"expected_ckb":6,"hashes":["0xde0c918e939b7c0f2ee4ad3a236628cd3c54daa6155fca1dcc80fead4394b3ff","0x26f5c1ac3aea185856a787d17ba72e928990eed9a42317077d6868f814ecfc18","0x4127f016b2e220b1880293278d733c26e32bee52c2f08fa207e4e15efe8e7e9c"]},"allCancelled":{"pass":true,"statuses":["Cancelled","Cancelled","Cancelled"],"moved_ckb":0,"expected_ckb":0,"hashes":["0xa2a9f2f6e3cb8219e013f7f5a033a07e9f311cd7f5291b4daa3a2ea17f476a58","0x03c88a9b17770485d2aaa49789d5dd69f6ee5092e0783c472b2f09e66704bc00","0x7737a54f992407c6c2dd747672ffc46ad8db1cae4863db1ae21cd0cb0b8faeb0"]}}},"latency":{"create_invoice_ms":{"min":2,"p50":2,"max":3},"pay_to_Received_ms":{"min":97,"p50":127,"max":137},"settle_to_payer_Success_ms":{"min":32,"p50":34,"max":36},"cancel_to_payer_Failed_ms":{"min":116,"p50":119,"max":150},"burst":{"K":30,"held":30,"ms":258,"per_min":6967},"failures":[]}}

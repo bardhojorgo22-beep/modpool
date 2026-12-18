@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+*.db
+*.db-journal
+.env
+.env.*
+!.env.example
+.vercel/
+# fnn node data never lives in the repo
+fiber-nodes/
+**/ckb/key
+*.pw

@@ -1,0 +1,10 @@
+01:39:38.965 === LATENCY: N sequential pledges + throughput burst
+01:39:39.554 burst: 50/50 held in 258 ms -> 11615 pledges/min (held, concurrent)
+01:39:40.091 burst cancel-all: 50/50 confirmed in 537 ms 
+01:39:40.096 after burst: B local=1387.6 CKB, B remote(C)=512.4 CKB, B offered_tlc=0 CKB
+RESULTS {"latency":{"create_invoice_ms":{"min":44,"p50":44,"max":44},"pay_to_Received_ms":{"min":66,"p50":66,"max":66},"settle_to_payer_Success_ms":{"min":36,"p50":36,"max":36},"cancel_to_payer_Failed_ms":{"min":null,"p50":null,"max":null},"burst":{"K":50,"held":50,"ms":258,"per_min":11615},"failure
+01:39:40.186 === LATENCY: N sequential pledges + throughput burst
+01:39:41.176 burst: 100/100 held in 633 ms -> 9476 pledges/min (held, concurrent)
+01:39:42.798 burst cancel-all: 100/100 confirmed in 1622 ms 
+01:39:42.854 after burst: B local=1387.5 CKB, B remote(C)=512.5 CKB, B offered_tlc=0 CKB
+RESULTS {"latency":{"create_invoice_ms":{"min":44,"p50":44,"max":44},"pay_to_Received_ms":{"min":72,"p50":72,"max":72},"settle_to_payer_Success_ms":{"min":37,"p50":37,"max":37},"cancel_to_payer_Failed_ms":{"min":null,"p50":null,"max":null},"burst":{"K":100,"held":100,"ms":633,"per_min":9476},"failur

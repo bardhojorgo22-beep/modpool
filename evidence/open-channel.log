@@ -1,0 +1,12 @@
+C pubkey 0344ec2cd14100516f5bc14b08b9c85c51abfb8b74e1950625f5fc76c26d6ab5df auto-accept funding 100 CKB
+B connected to C
+open_channel temporary_channel_id 0x2b5890487aeb1a1eaccc7ca91717f73426cf7cad533b03c021d92caa007edb22
+
+ChannelReady after 87.2 s
+{
+  "channel_id": "0x5e72bb5516f262a5848182b3a544f5a84d3e3d9c9d5d40f05460beb2a88537e0",
+  "channel_outpoint": "0x31ecedad8b9dc3709c7bbfdd6c8d77b976d8001c7f0c61dcb55241867444c55600000000",
+  "funding_tx_hash": "0x31ecedad8b9dc3709c7bbfdd6c8d77b976d8001c7f0c61dcb55241867444c556",
+  "b_local_ckb": 1900,
+  "c_side_ckb": 0
+}
