@@ -38,7 +38,7 @@ async function open(path) {
 
 if (plan === 'home' || plan === 'all') {
   const p = await open('/');
-  for (const t of [2000, 4000, 5400, 7500]) { await wait(t - (p._t || 0)); p._t = t; await snap(p, `home-${String(t).padStart(5, '0')}ms`); }
+  for (const t of [600, 1200, 2000, 4000, 5400, 7500]) { await wait(t - (p._t || 0)); p._t = t; await snap(p, `home-${String(t).padStart(5, '0')}ms`); }
   await p.close();
 }
 

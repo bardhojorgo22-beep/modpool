@@ -1,6 +1,6 @@
 # MORNING: status for when you wake up
 
-_Draft written at 03:22 Tirana; updated through the night (see the bottom for the last update)._
+_Last updated 03:42 Tirana._
 
 ## TL;DR
 - **Stage 1 is feature-complete.** Live and demo modes both work from a single switch.
@@ -45,7 +45,7 @@ scripts/serve.sh build && scripts/serve.sh start
 
 ## Screenshots
 `docs/shots/`:
-- `home-0*.png`: hero over the first 8 s
+- `home-0*.png`: hero at 0.6 / 1.2 / 2 / 4 / 5.4 / 7.5 s
 - `campaign-*.png`: fill → goal → showcase
 - `refund-*.png`: eject → everyone refunded
 - `stage-*-{building,funded}.png`: all 4 items
@@ -63,7 +63,7 @@ scripts/serve.sh build && scripts/serve.sh start
 4. **Devpost/CKBoost submission text.** The README has problem, audience, the hard thing, and the real-vs-mocked table.
 
 ## Biggest risks (top 3 + one more)
-1. **Vercel build with `better-sqlite3` (native).** It should install from prebuilt binaries, and demo mode never loads it. If the Vercel build fails on it, move it to `optionalDependencies` or remove it from the demo deploy.
+1. **Vercel build with `better-sqlite3` (native).** It's now in `optionalDependencies`, so a failed native install won't fail `npm install`. Its addon loads only when a database is opened, which demo mode never does. It's still untested on Vercel itself: check the first deploy log.
 2. **Channel liquidity / pathfinding.**
    - B has ~1,350 CKB. Each funded live campaign moves its goal (≤ 40 CKB) to C.
    - Live pledges use explicit routes, because pathfinding broke after many cancels.
