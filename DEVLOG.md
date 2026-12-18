@@ -24,3 +24,13 @@ fnn Fiber v0.10.1 (d9b6bbd 2026-11-14)
 **02:36–02:40** Stress test. A 130-concurrent burst hit the 125 in-flight TLC cap (116 held). My cleanup used `Promise.allSettled`, which hid errors, and the run crashed and left 26 invoices `Received`. Cancelling them one by one fixed it, with no funds lost (channel total 1900, B balance exact). After that, `send_payment` refused amounts ≥ about 0.1 CKB ("no path found") while 0.01 still worked. Paying over an explicit route (`build_router` + `send_payment_with_router`) worked. The gate script now uses explicit routes. Clean bursts at 50 and 100: everything held and everything cancelled.
 
 **02:41** Final full run `N=20 K=30 node scripts/gate/gate.mjs all`: exit 0, A/B/C PASS. See EVIDENCE.md.
+
+## 2026-12-18 · Stage 1 (overnight, autonomous)
+
+**02:47–02:56** Scaffolded Next.js 16 + Tailwind 4 + TypeScript by hand (no template). `better-sqlite3@13` segfaulted on Node 20.19 (`Segmentation fault` on `select 1`), so I pinned v11.10.0. Wrote the state machine, the Fiber adapters (fnn + sim), the stores and the engine. `npx vitest run` → 24 passed.
+
+**02:56–03:05** API routes + SSE, client data layer (live = fetch + EventSource, demo = in-browser engine), 3D bench (procedural sword/shield/staff/pickaxe, hologram shader, ring shader, reflector floor, bloom), and the pages. `next build` OK.
+
+**03:05–03:15** Headless screenshots. First shot: black canvas. The host div was 0 px tall (`relative` overrode `absolute inset-0`), fixed. The next shots were in slow motion: SwiftShader renders at about 5 fps and the bench clamps dt to 50 ms, so capture now sets `window.__benchMaxDt=0.4`. Mid-point check verdict: **not good enough yet**. The item was small and dark, labels piled up, the ring bloomed into a blur, the showcase was blown out to white, and the funded stamp covered the blade. Fixed: framing and view offset, item scaled to 2.75 units, brighter metal and edges, stronger holograms, label cap of 3, bloom threshold 0.32, stamp moved to the left.
+
+**03:15–03:20** Live mode build (`.next-live`, :3200). `node scripts/live-e2e.mjs`: A settled (3 pledges, 527 ms from first pledge to `settled`, creator +6.5 CKB), B refunded (2 pledges, backer balance unchanged), every hash verified on both nodes → **PASS/PASS**. Live UI check: fired real pledges from the page and the scene assembled and settled from SSE snapshots (`docs/shots/live-*.png`).

@@ -522,7 +522,7 @@ export class Bench {
           if (!c.refund) {
             this.arrived += c.frac;
             this.pulse = 1;
-            this.flash = Math.min(1.4, this.flash + 0.8);
+            this.flash = Math.min(0.9, this.flash + 0.35);
             this.particles.burst(c.to, 36, c.color, 1.6, 0.07, 0.9);
           } else {
             this.particles.burst(c.to, 18, c.color, 1.0, 0.06, 0.8);
@@ -676,11 +676,11 @@ export class Bench {
     this.rimB.intensity = 22 * power * dimK;
     this.rimA.color.copy(this.accent).lerp(COLORS.refund, this.dim * 0.6);
     this.core.position.set(0, this.root.position.y + this.item.height * 0.55 * this.itemScale, 0);
-    this.core.intensity = (3 + this.flash * 18 + this.success * 2) * dimK * power;
+    this.core.intensity = (3 + Math.min(this.flash, 1) * 12 + this.success * 2) * dimK * power;
     this.core.color.copy(accentNow);
     this.hemi.intensity = 0.35 * dimK;
     this.renderer.toneMappingExposure = (1.05 - this.dim * 0.38) * (0.35 + 0.65 * power);
-    this.bloom.strength = 0.85 + this.flash * 0.7 - this.success * 0.1 - this.dim * 0.25;
+    this.bloom.strength = 0.85 + Math.min(this.flash, 1) * 0.45 - this.success * 0.1 - this.dim * 0.25;
     this.bloom.threshold = 0.32 + this.success * 0.12;
     this.floorMat.uniforms.uTime.value = t;
     this.floorMat.uniforms.uDim.value = this.dim;
@@ -688,7 +688,7 @@ export class Bench {
     this.backdropMat.uniforms.uTime.value = t;
     this.backdropMat.uniforms.uDim.value = this.dim;
     this.beamMat.uniforms.uTime.value = t;
-    this.beamMat.uniforms.uIntensity.value = (0.1 + this.success * 0.08 + this.flash * 0.05) * dimK * power;
+    this.beamMat.uniforms.uIntensity.value = (0.1 + this.success * 0.08 + Math.min(this.flash, 1) * 0.03) * dimK * power;
     (this.beamMat.uniforms.uColor.value as THREE.Color).set('#9fdcff').lerp(COLORS.gold, this.success * 0.6);
     this.projector.uniforms.uTime.value = t;
     this.projector.uniforms.uLevel.value = (0.45 + this.pulse * 1.0) * dimK * power;
