@@ -1,17 +1,23 @@
 // Live-mode persistence. Server only. Preimages are stored here: the server is the
 // trusted party that settles or cancels (see README, trust assumption).
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Campaign, Pledge } from '../types';
 import type { Store } from './store';
+
+const SQLITE_PKG = 'better-sqlite3';
 
 export class SqliteStore implements Store {
   private db: Database.Database;
 
   constructor(file: string) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    this.db = new Database(file);
+    // Loaded at runtime, not bundled: better-sqlite3 is an optional native dep that demo
+    // deploys (e.g. Vercel) may not have installed. Only live mode ever opens a database.
+    const BetterSqlite3: typeof Database = createRequire(import.meta.url)(/* turbopackIgnore: true */ /* webpackIgnore: true */ SQLITE_PKG);
+    this.db = new BetterSqlite3(file);
     this.db.pragma('journal_mode = WAL');
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS campaigns (
