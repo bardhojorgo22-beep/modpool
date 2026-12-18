@@ -8,15 +8,17 @@
 
 <sub>Captured from demo mode (simulated pledges; note the "Simulated" badges). The same scene runs from real invoice states in live mode, shown [below](#live-mode-on-real-fiber-nodes).</sub>
 
-Creators post one concrete goal ("10 new swords", "a mining rework"). Backers pledge small amounts, and each pledge is a hold invoice on the creator's Fiber node, so the money is **locked in the channel, not spent**. When the goal is reached by the deadline, the server reveals every pledge's secret and all holds settle to the creator. When the deadline is missed, every hold is cancelled and the funds go straight back. There are no refund requests and no chargebacks, and no platform account holds the money. While it happens, the funded item assembles on a 3D bench that is driven by the real invoice states: a part docks for each `Received` pledge, the item locks on settlement, and parts eject on refund.
+Creators post one concrete goal ("10 new swords", "a mining rework"). Backers pledge small amounts, and each pledge is a hold invoice on the creator's Fiber node, so the money is **locked in the channel, not spent**. When the goal is reached by the deadline, the server reveals every pledge's secret and all holds settle to the creator. When the deadline is missed, every hold is cancelled and the funds go straight back. There are no refund requests and no chargebacks. The Modpool server holds each pledge's preimage and decides settle or cancel, but it never takes custody of funds beyond the hold invoices themselves (see [trust assumption](#trust-assumption-and-known-limits)). While it happens, the funded item assembles on a 3D bench that is driven by the real invoice states: a part docks for each `Received` pledge, the item locks on settlement, and parts eject on refund.
 
 ### What has been demonstrated on real nodes (fnn v0.10.1, CKB testnet)
 
+All results below are **self-measured, two local nodes, see EVIDENCE.md**. Nobody else has reproduced them yet.
+
 | | Result | Source |
 |---|---|---|
-| Live end-to-end through the app: **A** goal reached → all settled · **B** deadline missed → all refunded · **C** backer vote reaches a majority → all settled · **D** 50% is not a majority → all refunded | **4/4 PASS**, each hash checked on both nodes | [EVIDENCE.md, stretch run](EVIDENCE.md#stage-1-stretch-approval-mode-fresh-clone-run-pass) |
-| Hold invoice: settle · cancel after `Received` · 3 invoices resolving independently | **PASS** | [EVIDENCE.md, 0d–0f](EVIDENCE.md#0d--0e--0f-hold-invoice-tests) |
-| Pledge locked (pay → `Received`) / settled / refunded, p50 | **127 ms / 34 ms / 119 ms** | [EVIDENCE.md, 0g](EVIDENCE.md#0g-latency-and-throughput-2-local-nodes-direct-channel) |
+| Live end-to-end through the app: **A** goal reached → all settled · **B** deadline missed → all refunded · **C** backer vote reaches a majority → all settled · **D** 50% is not a majority → all refunded | **4/4 PASS** (self-measured, two local nodes, see EVIDENCE.md), each hash checked on both nodes | [EVIDENCE.md, stretch run](EVIDENCE.md#stage-1-stretch-approval-mode-fresh-clone-run-pass) |
+| Hold invoice: settle · cancel after `Received` · 3 invoices resolving independently | **PASS** (self-measured, two local nodes, see EVIDENCE.md) | [EVIDENCE.md, 0d–0f](EVIDENCE.md#0d--0e--0f-hold-invoice-tests) |
+| Pledge locked (pay → `Received`) / settled / refunded, p50 | **127 ms / 34 ms / 119 ms** (self-measured, two local nodes, see EVIDENCE.md) | [EVIDENCE.md, 0g](EVIDENCE.md#0g-latency-and-throughput-2-local-nodes-direct-channel) |
 | Unit tests (state machine + engine) | **32/32 pass** | `npx vitest run` |
 
 The latencies were measured between **two local nodes over one direct channel** (N=20 sequential pledges at 0.1 CKB). They are not multi-hop or public-network figures.
@@ -33,8 +35,8 @@ The latencies were measured between **two local nodes over one direct channel** 
 | Seed campaigns | Real campaigns, no pledges | Pre-filled with simulated pledges |
 | Home-page hero animation | **Simulated preview loop** (labelled) | **Simulated preview loop** (labelled) |
 | Backer identity / wallet | Handle only; payments come from node B | Handle only |
-| Latency numbers shown on the home page | **Measured** (EVIDENCE.md 0g) | Same measured numbers |
-| Backer approval votes | Real rule in the engine; approvals gate real `settle_invoice` calls. **No backer auth** (see [limits](#trust-assumption-and-known-limits)) | Simulated |
+| Latency numbers shown on the home page | **Self-measured, two local nodes, see EVIDENCE.md** (0g) | Same self-measured numbers |
+| Backer approval votes | **Simulated / unauthenticated (voter identity is the next step).** Anyone on the page can cast a vote for a listed pledge. The majority rule and the settle/cancel it triggers do run on real invoices (live e2e cases C and D). See [limits](#trust-assumption-and-known-limits) | Simulated / unauthenticated (voter identity is the next step) |
 | Creator page totals | Sums of real invoice states (`Paid` = settled to the creator) | Simulated |
 
 Demo mode shows a **"Simulated"** badge in the header, on the stage, on the pledge box and on the demo controls. Live mode shows **"Live · Fiber testnet, real hold invoices"** with the node status.
@@ -103,7 +105,7 @@ Two shortcuts for recording:
 
 ## Why this needs Fiber
 
-Mod communities run on many small backers, and many creators can't use Stripe or PayPal at all (age, region, or a platform that bans their content type). Cards make small pledges uneconomic: fixed fees eat a large share of a 2-unit pledge, and refunding a failed campaign costs money again. Existing crowdfunding is also custodial: a platform holds the money and decides. With Fiber, a pledge is one off-chain hold invoice and a refund is a cancel, with no custodian holding the funds in between.
+Mod communities run on many small backers, and many creators can't use Stripe or PayPal at all (age, region, or a platform that bans their content type). *This is a hypothesis about the target audience, not something we measured.* Cards make small pledges uneconomic: fixed fees eat a large share of a 2-unit pledge, and refunding a failed campaign costs money again. Existing crowdfunding is also custodial: a platform holds the money and decides. With Fiber, a pledge is one off-chain hold invoice and a refund is a cancel. Funds stay locked in the backer's channel until the hold settles or is cancelled. The Modpool server holds the preimages and makes that decision, but it never takes custody of the funds.
 
 **For** game-mod creators who want to fund one concrete thing from their community, and for backers who'll chip in if they're sure the money comes back when the project doesn't happen.
 

@@ -6,6 +6,7 @@ import { BenchStage } from '@/components/BenchStage';
 import { CampaignCard } from '@/components/CampaignCard';
 import { CampaignBadge, ckb, Header, ITEM_ACCENT, ITEM_NAME, ItemGlyph, timeLeft } from '@/components/ui';
 import { MODE } from '@/lib/mode';
+import { README_URL, REPO_URL, VIDEO_URL } from '@/lib/links';
 import type { CampaignSnapshot } from '@/lib/types';
 
 export default function Home() {
@@ -97,7 +98,12 @@ export default function Home() {
 
       <footer className="border-t hairline">
         <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-5 py-8 text-[12.5px] text-dim lg:px-8">
-          <span>Modpool · built for the Fiber Network Product Hackathon · MIT</span>
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>Modpool · built for the Fiber Network Product Hackathon · MIT</span>
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="text-muted underline-offset-4 hover:text-fg hover:underline">GitHub</a>
+            <a href={README_URL} target="_blank" rel="noopener noreferrer" className="text-muted underline-offset-4 hover:text-fg hover:underline">README</a>
+            {VIDEO_URL && <a href={VIDEO_URL} target="_blank" rel="noopener noreferrer" className="text-cyan underline-offset-4 hover:underline">Watch the video</a>}
+          </span>
           <span>{MODE === 'live' ? 'Live mode: real fnn v0.10.1 nodes on CKB testnet' : 'Demo mode: all pledges on this page are simulated'}</span>
         </div>
       </footer>
