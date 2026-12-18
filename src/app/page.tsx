@@ -15,20 +15,20 @@ export default function Home() {
   return (
     <div className="min-h-dvh">
       <Header />
-      <section className="relative h-[86vh] min-h-[620px] overflow-hidden border-b hairline">
+      <section className="relative h-[86vh] min-h-[620px] overflow-hidden border-b hairline max-sm:h-auto max-sm:min-h-[86vh]">
         <BenchStage snap={preview} hud={false} offsetX={0.17} className="absolute inset-0" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(5,7,11,0.92)_0%,rgba(5,7,11,0.55)_34%,rgba(5,7,11,0)_60%)]" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
         {/* Mobile: text spans the full width, so dim the bench behind it a little more. */}
         <div className="pointer-events-none absolute inset-0 bg-ink/40 sm:hidden" />
-        <div className="relative mx-auto flex h-full max-w-[1480px] flex-col justify-center px-5 lg:px-8">
+        <div className="relative mx-auto flex h-full max-w-[1480px] flex-col justify-center px-5 lg:px-8 max-sm:pb-20 max-sm:pt-12">
           <div className="max-w-[560px]">
             <div className="eyebrow rise">All-or-nothing crowdfunding on Fiber</div>
             <h1 className="rise mt-4 font-display text-[52px] font-semibold leading-[0.98] tracking-[-0.035em] sm:text-[72px]" style={{ animationDelay: '.05s' }}>
               Pool money.<br /><span className="bg-gradient-to-r from-[#8ff0ff] via-cyan to-[#ffe2a6] bg-clip-text text-transparent">Get mods built.</span>
             </h1>
             <p className="rise mt-6 max-w-[48ch] text-[16.5px] leading-relaxed text-muted" style={{ animationDelay: '.1s' }}>
-              Creators post a goal: ten new swords, a shield set, a mining rework. Backers pledge tiny amounts. Every pledge is a <span className="text-fg">Fiber hold invoice</span>, so the money is locked, not spent. Hit the goal and the creator is paid. Miss it and everyone is refunded. No middleman, and no card fees eating a 2 CKB pledge.
+              Creators post a goal: ten new swords, a shield set, a mining rework. Backers pledge tiny amounts. Every pledge is a <span className="text-fg">Fiber hold invoice</span>, so the money is locked, not spent. Hit the goal and the creator is paid. Miss it and everyone is refunded. The server holds each pledge’s secret and decides settle or cancel, but never takes custody of funds beyond the hold invoices. And no card fees eat a 2 CKB pledge.
             </p>
             <div className="pointer-events-auto rise mt-8 flex flex-wrap gap-3" style={{ animationDelay: '.15s' }}>
               <Link href="#campaigns" className="btn-primary rounded-xl px-5 py-3 font-display text-[15px] font-semibold">Browse campaigns</Link>
@@ -38,7 +38,7 @@ export default function Home() {
               <span><span className="text-cyan">~127 ms</span> to lock a pledge</span>
               <span><span className="text-gold">~34 ms</span> to settle</span>
               <span><span className="text-refund">~119 ms</span> to refund</span>
-              <span className="text-dim/80">measured on fnn v0.10.1 testnet nodes</span>
+              <span className="text-dim/80">self-measured, two local nodes</span>
             </div>
           </div>
         </div>
@@ -84,10 +84,10 @@ export default function Home() {
             <div className="eyebrow">Why Fiber</div>
             <h3 className="mt-2 font-display text-[22px] font-semibold">Small pledges die on cards.</h3>
             <p className="mt-3 text-[14px] leading-relaxed text-muted">
-              Mod communities run on many small backers, and plenty of creators can’t get Stripe or PayPal at all. A 2-unit pledge on a card loses a big share to fixed fees, and refunding a failed campaign costs money again. Fiber is a payment-channel network on CKB: a pledge is one off-chain hold invoice, refunds are a cancel, and there is no platform in the middle holding funds.
+              Mod communities run on many small backers, and plenty of creators can’t get Stripe or PayPal at all. A 2-unit pledge on a card loses a big share to fixed fees, and refunding a failed campaign costs money again. Fiber is a payment-channel network on CKB: a pledge is one off-chain hold invoice, refunds are a cancel, and the funds stay in the hold invoices: the Modpool server holds the preimages and decides settle or cancel, but never takes custody of the money.
             </p>
             <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-              {[['1', 'hold invoice per pledge'], ['N', 'settled or cancelled together'], ['0', 'custodians in between']].map(([a, b]) => (
+              {[['1', 'hold invoice per pledge'], ['N', 'settled or cancelled together'], ['0', 'funds held outside the hold invoices']].map(([a, b]) => (
                 <div key={b} className="rounded-xl border hairline bg-black/20 p-3"><div className="font-display text-[26px] font-semibold text-cyan">{a}</div><div className="mt-1 text-[11.5px] leading-snug text-muted">{b}</div></div>
               ))}
             </div>
