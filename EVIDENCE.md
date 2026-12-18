@@ -164,3 +164,63 @@ Note: the "pledges held" line in this run was printed about 12 s after the pledg
 ## Unit tests (state machine + engine)
 
 `npx vitest run`: 24 tests in 2 files, all passing (`tests/machine.test.ts`, `tests/engine.test.ts`). They cover the Fiber status mapping, sticky final states, the all-or-nothing decision (including goal reached exactly at the deadline), unpaid invoices being withdrawn, a late pledge on a settled campaign, retry of a failing settle via the reconcile loop, the per-channel cap, and event ordering.
+
+## Stage 1 stretch: approval mode, fresh-clone run (PASS)
+
+Merge gate for the `stretch` branch, run from a clean clone:
+
+```bash
+git clone -b stretch ~/Projects/modpool $SCRATCH/fresh && cd $SCRATCH/fresh
+npm ci                                  # 5.4 s
+npx vitest run                          # Tests  32 passed (32)
+npx tsc --noEmit                        # clean
+scripts/serve.sh build                  # built demo -> .next
+MODE=live scripts/serve.sh build        # built live -> .next-live
+MODE=live scripts/serve.sh start        # fresh ./data/modpool-live.db
+node scripts/live-e2e.mjs
+```
+
+Full output (timestamps UTC; Tirana is UTC+1), saved as `evidence/live-e2e-2026-12-18T02-27-46.{log,json}`:
+
+```
+02:26:56.811 live server http://localhost:3200 · fnn 0.10.1 · channel 0x5e72bb5516f262a5…
+02:26:56.824 before: B local 1357.99 CKB, C side 542.01 CKB
+02:26:56.832 A created ca232v3 goal 6.5 CKB
+02:26:56.855 A pledge 2 CKB -> invoice issued + paid by node B in 22 ms, hash 0x719b3b09270ea3a368e94a6abf43217142ba9081bc7ea4d016a40f3ad0d08d19
+02:26:56.870 A pledge 2 CKB -> invoice issued + paid by node B in 15 ms, hash 0x09a435f402e8f7695673ceed2e1a5d5c1407ddc00c1399274c2f431058e6d0df
+02:26:56.884 A pledge 2.5 CKB -> invoice issued + paid by node B in 14 ms, hash 0x394a95868ff3b0255c16b001bf64319f82af4a970efdded7a3ca2926c8f62872
+02:26:57.229 A reached goal -> settling (396 ms after first pledge request)
+02:26:57.459 A settled: paid,paid,paid (626 ms total)
+02:26:57.467 after A: B local 1351.49 CKB (moved 6.5 CKB to creator)
+02:26:57.475 B created cfpct9w goal 50 CKB, deadline in 25 s
+02:26:57.497 B pledge 1.5 CKB hash 0x577f04ce6ebc766d929af0725b3b77b45a00d3751bf1f7cf5ec941d126913655
+02:26:57.524 B pledge 2 CKB hash 0x3e1114f860f1510bb8cfdbe6dab6168e45d1d096a1643242d02b251f5366eb8c
+02:26:58.332 B pledges held: B offered_tlc 3.5 CKB locked in channel
+02:27:22.499 B deadline passed -> refunded
+02:27:22.503 B refunded: cancelled,cancelled
+02:27:22.613 after B: B local 1351.49 CKB (change during B: 0 CKB)
+02:27:22.619 C created cl49xbv goal 3 CKB, release=approval
+02:27:24.510 C goal held -> approving; after 1.5 s invoices on node C: Received,Received,Received (expect all Received)
+02:27:25.329 C 1 of 3 approved (33%) -> approving
+02:27:25.775 C 2 of 3 approved (67%) -> settled: paid,paid,paid
+02:27:25.784 D created cu2nfy6 goal 2 CKB, release=approval, window 20 s
+02:27:26.040 D 1 of 2 approved (exactly 50%, not a majority); waiting for the window to close
+02:27:46.099 D window closed -> refunded: cancelled,cancelled
+02:27:46.213 after C+D: B local 1348.49 CKB (C moved 3 CKB, D changed 0 CKB)
+02:27:46.243 verify A 0x719b3b09270e… 2 CKB: C=Paid B=Success OK
+02:27:46.243 verify A 0x09a435f402e8… 2 CKB: C=Paid B=Success OK
+02:27:46.243 verify A 0x394a95868ff3… 2.5 CKB: C=Paid B=Success OK
+02:27:46.243 verify B 0x577f04ce6ebc… 1.5 CKB: C=Cancelled B=Failed OK
+02:27:46.243 verify B 0x3e1114f860f1… 2 CKB: C=Cancelled B=Failed OK
+02:27:46.243 verify C 0xb508eeb3ee16… 1 CKB: C=Paid B=Success OK
+02:27:46.243 verify C 0xab80e52e4650… 1 CKB: C=Paid B=Success OK
+02:27:46.243 verify C 0xd1a3ae46af66… 1 CKB: C=Paid B=Success OK
+02:27:46.243 verify D 0xc737090ca11f… 1 CKB: C=Cancelled B=Failed OK
+02:27:46.243 verify D 0xd1ec5868a1a6… 1 CKB: C=Cancelled B=Failed OK
+02:27:46.243 RESULT A (goal reached, all settled, creator +6.5 CKB): PASS
+02:27:46.243 RESULT B (deadline missed, all refunded, backer balance unchanged): PASS
+02:27:46.243 RESULT C (approval: held during vote, majority -> all settled, creator +3 CKB): PASS
+02:27:46.243 RESULT D (approval: 50% is not a majority, window ends -> all refunded): PASS
+```
+
+Case C shows the property that matters: with the goal held and the vote open, all three invoices are still `Received` on node C 1.5 s later. Nothing settles until the second approval tips it past 50%.

@@ -1,0 +1,94 @@
+{
+  "passA": true,
+  "passB": true,
+  "passC": true,
+  "passD": true,
+  "campaigns": [
+    "ca232v3",
+    "cfpct9w",
+    "cl49xbv",
+    "cu2nfy6"
+  ],
+  "check": [
+    {
+      "campaign": "A",
+      "hash": "0x719b3b09270ea3a368e94a6abf43217142ba9081bc7ea4d016a40f3ad0d08d19",
+      "amount": 2,
+      "invoice_on_C": "Paid",
+      "payment_on_B": "Success",
+      "ok": true
+    },
+    {
+      "campaign": "A",
+      "hash": "0x09a435f402e8f7695673ceed2e1a5d5c1407ddc00c1399274c2f431058e6d0df",
+      "amount": 2,
+      "invoice_on_C": "Paid",
+      "payment_on_B": "Success",
+      "ok": true
+    },
+    {
+      "campaign": "A",
+      "hash": "0x394a95868ff3b0255c16b001bf64319f82af4a970efdded7a3ca2926c8f62872",
+      "amount": 2.5,
+      "invoice_on_C": "Paid",
+      "payment_on_B": "Success",
+      "ok": true
+    },
+    {
+      "campaign": "B",
+      "hash": "0x577f04ce6ebc766d929af0725b3b77b45a00d3751bf1f7cf5ec941d126913655",
+      "amount": 1.5,
+      "invoice_on_C": "Cancelled",
+      "payment_on_B": "Failed",
+      "ok": true
+    },
+    {
+      "campaign": "B",
+      "hash": "0x3e1114f860f1510bb8cfdbe6dab6168e45d1d096a1643242d02b251f5366eb8c",
+      "amount": 2,
+      "invoice_on_C": "Cancelled",
+      "payment_on_B": "Failed",
+      "ok": true
+    },
+    {
+      "campaign": "C",
+      "hash": "0xb508eeb3ee160ed711eba9db9b6362d3f9b46ea6869970518da752578019eb12",
+      "amount": 1,
+      "invoice_on_C": "Paid",
+      "payment_on_B": "Success",
+      "ok": true
+    },
+    {
+      "campaign": "C",
+      "hash": "0xab80e52e4650d88c4300b9a315c66c11e72ac3376e6e60e89d2bf5ac570c5042",
+      "amount": 1,
+      "invoice_on_C": "Paid",
+      "payment_on_B": "Success",
+      "ok": true
+    },
+    {
+      "campaign": "C",
+      "hash": "0xd1a3ae46af66c0ba8859f3373d43d51aa6dea1d02ae7d391370561372cf82c33",
+      "amount": 1,
+      "invoice_on_C": "Paid",
+      "payment_on_B": "Success",
+      "ok": true
+    },
+    {
+      "campaign": "D",
+      "hash": "0xc737090ca11fcbbea42d48a1d439d0f9a4adb9e2aefda7d840b2c23175a437ea",
+      "amount": 1,
+      "invoice_on_C": "Cancelled",
+      "payment_on_B": "Failed",
+      "ok": true
+    },
+    {
+      "campaign": "D",
+      "hash": "0xd1ec5868a1a6de4d6f94afe79b2230fa820d4ab39f110e91c42dabe434db80f9",
+      "amount": 1,
+      "invoice_on_C": "Cancelled",
+      "payment_on_B": "Failed",
+      "ok": true
+    }
+  ]
+}

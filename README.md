@@ -23,6 +23,8 @@ Mod communities run on many small backers, and many creators can't use Stripe or
 
 Settled and cancelled pledges are fully independent per invoice (EVIDENCE.md test c).
 
+**Optional: backer-approved release.** A creator can choose *Backers approve release* when starting a campaign. Reaching the goal then doesn't settle anything. The campaign enters `approving`, every pledge stays `Received` (locked), and the creator is paid only when backers holding a **strict majority of the held amount** approve within the approval window. No majority in time means every hold is cancelled. The live e2e checks on node C that the invoices are still `Received` during the vote (EVIDENCE.md, cases C and D).
+
 ## The hard thing
 
 **Real conditional settlement across N independent hold invoices, driving the scene from real invoice states.**
@@ -52,12 +54,14 @@ Things we found and designed around (details in EVIDENCE.md):
 | Home-page hero animation | **Simulated preview loop** (labelled) | **Simulated preview loop** (labelled) |
 | Backer identity / wallet | Handle only; payments come from node B | Handle only |
 | Latency numbers shown on the home page | **Measured** (EVIDENCE.md 0g) | Same measured numbers |
+| Backer approval votes | Real rule in the engine; approvals gate real `settle_invoice` calls. **No backer auth**: anyone on the page can approve for a listed pledge | Simulated |
+| Creator page totals | Sums of real invoice states (`Paid` = settled to the creator) | Simulated |
 
 Demo mode shows a **"Simulated"** badge in the header, on the stage, on the pledge box and on the demo controls. Live mode shows **"Live · Fiber testnet, real hold invoices"** with the node status.
 
 ## Trust assumption
 
-**The Modpool server is trusted to follow the published rule.** It generates and holds every pledge's preimage K (in SQLite), and it alone decides to settle (goal reached) or cancel (deadline missed). Backers are protected against the creator: the creator can't take funds without the server revealing K. But a malicious server could settle a failed campaign, or reveal K early. Ways to reduce this trust later include backer-held secrets, threshold or escrowed preimages, and backer approval. Hold invoices also have a hard upper bound: a hold can't outlive its TLC expiry (≤ 14 days), so funds are never locked forever.
+**The Modpool server is trusted to follow the published rule.** It generates and holds every pledge's preimage K (in SQLite), and it alone decides to settle (goal reached) or cancel (deadline missed). Backers are protected against the creator: the creator can't take funds without the server revealing K. But a malicious server could settle a failed campaign, or reveal K early. Ways to reduce this trust later include backer-held secrets and threshold or escrowed preimages. Backer-approved release (built) moves the *release decision* to backers, but the server still holds K and enforces the vote, and the demo has no backer accounts, so approvals aren't authenticated. Hold invoices also have a hard upper bound: a hold can't outlive its TLC expiry (≤ 14 days), so funds are never locked forever.
 
 ## Run it
 
@@ -94,7 +98,8 @@ src/lib/fiber/fnn.ts      live adapter: fnn JSON-RPC (explicit-route payments)
 src/lib/fiber/sim.ts      demo adapter: in-browser simulation
 src/lib/store/            MemoryStore (demo/tests), SqliteStore (live)
 src/server/runtime.ts     live singleton: SQLite + fnn + loop
-src/app/api/...           REST + SSE (live only)
+src/app/api/...           REST + SSE (live only), incl. /approve
+src/app/creator/[name]    creator page: campaigns + settled/locked totals
 src/client/data.ts        one DataSource for the UI: live (fetch + SSE) or demo (in-browser engine)
 src/scene/                three.js bench: procedural items, shaders, particles
 ```
