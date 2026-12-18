@@ -16,7 +16,7 @@ export function CampaignView({ id }: { id: string }) {
   useEffect(() => { setStage(new URLSearchParams(window.location.search).has('stage')); }, []);
   useEffect(() => { const t = setTimeout(() => !snap && setMissing(true), 4000); return () => clearTimeout(t); }, [snap]);
 
-  useHotkeys(id, snap?.campaign.status === 'funding');
+  useHotkeys(id, snap?.campaign.status);
   if (stage) return <BenchStage snap={snap} className="h-dvh w-full" />;
 
   return (
@@ -35,19 +35,20 @@ export function CampaignView({ id }: { id: string }) {
 }
 
 /** Recording hotkeys: F = fire to goal, S = fire 3 small, E = end deadline. Ignored while typing. */
-function useHotkeys(id: string, open: boolean) {
+function useHotkeys(id: string, status?: string) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (!open || e.metaKey || e.ctrlKey || e.altKey || t.closest('input,textarea')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input,textarea')) return;
       const k = e.key.toLowerCase();
-      if (k === 'f') void data.fire(id, 7, true).catch(() => {});
-      if (k === 's') void data.fire(id, 3, false).catch(() => {});
-      if (k === 'e') void data.expire(id).catch(() => {});
+      if (status === 'funding' && k === 'f') void data.fire(id, 7, true).catch(() => {});
+      if (status === 'funding' && k === 's') void data.fire(id, 3, false).catch(() => {});
+      if ((status === 'funding' || status === 'approving') && k === 'e') void data.expire(id).catch(() => {});
+      if (status === 'approving' && k === 'a') void data.approveMajority(id).catch(() => {});
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [id, open]);
+  }, [id, status]);
 }
 
 function Panel({ snap }: { snap: CampaignSnapshot }) {
@@ -88,7 +89,12 @@ function Panel({ snap }: { snap: CampaignSnapshot }) {
         </div>
       </div>
 
-      <PledgeBox snap={snap} />
+      {c.status === 'approving' ? <ApprovalBox snap={snap} /> : <PledgeBox snap={snap} />}
+      {c.release === 'approval' && c.status === 'funding' && (
+        <div className="rise -mt-3 rounded-xl border border-gold/25 bg-gold/[0.04] px-4 py-3 text-[12.5px] leading-relaxed text-muted">
+          <span className="font-medium text-gold">Backer-approved release.</span> Reaching the goal doesn’t pay the creator by itself. Funds stay locked in their hold invoices until backers holding a majority of the pledged amount approve, within {Math.round((c.approvalWindowMs ?? 0) / 60000) || '<1'} min. Otherwise everyone is refunded.
+        </div>
+      )}
 
       <div className="rise" style={{ animationDelay: '.12s' }}>
         <div className="mb-3 flex items-center justify-between">
@@ -107,7 +113,13 @@ function Panel({ snap }: { snap: CampaignSnapshot }) {
                   <div className="truncate font-mono text-[10.5px] text-dim" title={p.paymentHash}>hash {p.paymentHash.slice(0, 12)}…{p.paymentHash.slice(-6)}{p.lastError ? ` · retrying: ${p.lastError}` : ''}</div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <PledgeBadge status={p.status} wasHeld={!!p.receivedAt} />
+                  <div className="flex items-center gap-1.5">
+                    {p.approved && <span title="Approved release" className="rounded-md border border-gold/30 bg-gold/[0.07] px-1.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-gold">✓ Approved</span>}
+                    {c.status === 'approving' && p.status === 'received' && !p.approved && (
+                      <button onClick={() => void data.approve(c.id, p.id)} className="rounded-md border border-white/20 px-1.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-fg/80 hover:border-gold/50 hover:text-gold">Approve</button>
+                    )}
+                    <PledgeBadge status={p.status} wasHeld={!!p.receivedAt} />
+                  </div>
                   <span className="font-mono text-[10.5px] text-dim">{ago(p.updatedAt, now)}</span>
                 </div>
               </li>
@@ -181,9 +193,32 @@ function PledgeBox({ snap }: { snap: CampaignSnapshot }) {
   );
 }
 
+function ApprovalBox({ snap }: { snap: CampaignSnapshot }) {
+  const now = useNow(250);
+  const { campaign: c, totals: t } = snap;
+  const share = t.held ? t.approved / t.held : 0;
+  const left = Math.max(0, (c.approveBy ?? now) - now);
+  return (
+    <div className="surface rise rounded-2xl border-gold/30 p-5">
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-[16px] font-semibold">Goal held: approve the release?</h2>
+        <span className="font-mono text-[11px] text-gold tabular">{timeLeft(left)}</span>
+      </div>
+      <p className="mt-2 text-[13px] leading-relaxed text-muted">All {ckb(t.held, 1)} CKB is still locked in hold invoices. The creator is paid only when backers holding more than half of it approve. If the window closes first, every hold is cancelled.</p>
+      <div className="relative mt-4 h-2.5 overflow-hidden rounded-full bg-white/[0.07]">
+        <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#ffe2a6] to-gold transition-[width] duration-500" style={{ width: `${share * 100}%` }} />
+        <div className="absolute inset-y-[-2px] left-1/2 w-px bg-white/60" />
+      </div>
+      <div className="mt-2 flex justify-between font-mono text-[11px] text-dim"><span>{ckb(t.approved, 1)} CKB approved ({Math.round(share * 100)}%)</span><span>needs &gt;50%</span></div>
+      <p className="mt-3 text-[11.5px] text-dim">Approve as a backer from the pledge list below. (This demo has no backer accounts, so anyone can approve on a backer’s behalf; the vote rule itself is enforced by the engine.)</p>
+    </div>
+  );
+}
+
 function DemoControls({ snap }: { snap: CampaignSnapshot }) {
   const [note, setNote] = useState('');
   const open = snap.campaign.status === 'funding';
+  const approving = snap.campaign.status === 'approving';
   const run = (label: string, fn: () => Promise<unknown>) => async () => {
     setNote(`${label}…`);
     try { await fn(); setNote(`${label}: started`); } catch (e) { setNote((e as Error).message); }
@@ -197,9 +232,10 @@ function DemoControls({ snap }: { snap: CampaignSnapshot }) {
       <div className="mt-3 grid grid-cols-3 gap-2 text-[12.5px]">
         <button disabled={!open} onClick={run('Firing to goal', () => data.fire(snap.campaign.id, 7, true))} className="btn-ghost rounded-lg px-2 py-2 disabled:opacity-40">Fire to goal</button>
         <button disabled={!open} onClick={run('Firing 3', () => data.fire(snap.campaign.id, 3, false))} className="btn-ghost rounded-lg px-2 py-2 disabled:opacity-40">Fire 3 small</button>
-        <button disabled={!open} onClick={run('Expiring', () => data.expire(snap.campaign.id))} className="btn-ghost rounded-lg px-2 py-2 text-refund/90 disabled:opacity-40">End deadline</button>
+        <button disabled={!open && !approving} onClick={run('Expiring', () => data.expire(snap.campaign.id))} className="btn-ghost rounded-lg px-2 py-2 text-refund/90 disabled:opacity-40">{approving ? 'End vote' : 'End deadline'}</button>
       </div>
-      <p className="mt-2 font-mono text-[10.5px] text-dim">{note || 'Hotkeys: F fire to goal · S fire 3 small · E end deadline. Add ?stage to the URL for a full-screen bench.'}</p>
+      {approving && <button onClick={run('Approving majority', () => data.approveMajority(snap.campaign.id))} className="btn-ghost mt-2 w-full rounded-lg px-2 py-2 text-[12.5px] text-gold">Approve majority (A)</button>}
+      <p className="mt-2 font-mono text-[10.5px] text-dim">{note || 'Hotkeys: F fire to goal · S fire 3 small · E end deadline/vote · A approve majority. Add ?stage to the URL for a full-screen bench.'}</p>
     </div>
   );
 }

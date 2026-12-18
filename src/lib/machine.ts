@@ -46,9 +46,9 @@ export function applyInvoiceStatus(current: PledgeStatus, observed: FiberInvoice
   return canTransition(current, next) ? next : current;
 }
 
-export function totals(pledges: Pick<Pledge, 'status' | 'amount' | 'receivedAt' | 'backer'>[]): CampaignTotals {
+export function totals(pledges: (Pick<Pledge, 'status' | 'amount' | 'receivedAt' | 'backer'> & { approved?: boolean })[]): CampaignTotals {
   const counts: Record<PledgeStatus, number> = { open: 0, received: 0, paid: 0, cancelled: 0, expired: 0 };
-  let held = 0, paid = 0, refunded = 0, pending = 0;
+  let held = 0, paid = 0, refunded = 0, pending = 0, approved = 0;
   const backers = new Set<string>();
   for (const p of pledges) {
     counts[p.status]++;
@@ -56,25 +56,37 @@ export function totals(pledges: Pick<Pledge, 'status' | 'amount' | 'receivedAt' 
     if (p.status === 'paid') paid += p.amount;
     if (p.status === 'cancelled' && p.receivedAt) refunded += p.amount;
     if (p.status === 'open') pending += p.amount;
+    if (p.approved && (p.status === 'received' || p.status === 'paid')) approved += p.amount;
   }
-  return { held, paid, refunded, pending, backers: backers.size, counts };
+  return { held, paid, refunded, pending, approved, backers: backers.size, counts };
 }
 
 /**
  * Campaign decision. All-or-nothing:
  *  - funding  -> settling   as soon as held funds reach the goal (before the deadline)
+ *  - funding  -> approving  instead, in approval mode; approving -> settling on a majority
+ *    of the held amount, or -> refunding when the approval window ends
  *  - funding  -> refunding  when the deadline passes under goal
  *  - settling -> settled    when no pledge is still open/received
  *  - refunding-> refunded   when no pledge is still open/received
  */
-export function decideCampaign(c: Pick<Campaign, 'status' | 'goal' | 'deadline'>, pledges: Pick<Pledge, 'status' | 'amount' | 'receivedAt' | 'backer'>[], now: number): CampaignStatus {
+export function decideCampaign(
+  c: Pick<Campaign, 'status' | 'goal' | 'deadline'> & Partial<Pick<Campaign, 'release' | 'approveBy'>>,
+  pledges: (Pick<Pledge, 'status' | 'amount' | 'receivedAt' | 'backer'> & { approved?: boolean })[],
+  now: number,
+): CampaignStatus {
   const t = totals(pledges);
   const anyLive = pledges.some((p) => isLive(p.status));
   switch (c.status) {
     case 'funding':
-      if (t.held >= c.goal) return 'settling';
+      if (t.held >= c.goal) return c.release === 'approval' ? 'approving' : 'settling';
       if (now >= c.deadline) return 'refunding';
       return 'funding';
+    case 'approving':
+      // Strict majority of the held amount must approve; otherwise everyone is refunded at the window's end.
+      if (t.held > 0 && t.approved * 2 > t.held) return 'settling';
+      if (c.approveBy !== undefined && now >= c.approveBy) return 'refunding';
+      return 'approving';
     case 'settling':
       return anyLive ? 'settling' : 'settled';
     case 'refunding':
@@ -101,6 +113,8 @@ export function pledgeIntent(campaign: CampaignStatus, p: Pick<Pledge, 'status' 
     case 'refunding':
     case 'refunded':
       return 'cancel';
+    case 'approving':
+      return p.status === 'open' ? 'cancel' : 'none'; // held funds stay locked while backers vote
     case 'funding':
       return p.status === 'open' && now - p.createdAt > OPEN_TTL_MS ? 'cancel' : 'none';
   }

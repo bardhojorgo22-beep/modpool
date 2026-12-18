@@ -21,7 +21,7 @@ export interface BenchView {
   item: ItemType;
   goal: number;
   status: CampaignStatus;
-  pledges: { id: string; status: PledgeStatus; amount: number; backer: string }[];
+  pledges: { id: string; status: PledgeStatus; amount: number; backer: string; approved?: boolean }[];
 }
 
 export type BenchPhase = 'intro' | 'funding' | 'locking' | 'showcase' | 'ejecting' | 'dimmed';
@@ -119,6 +119,7 @@ export class Bench {
 
   // driven state
   private known = new Map<string, PledgeStatus>();
+  private approvedSeen = new Set<string>();
   private campaignId = '';
   private initialized = false;
   private goal = 1;
@@ -363,6 +364,7 @@ export class Bench {
   private resetDriven() {
     this.initialized = false;
     this.known.clear();
+    this.approvedSeen.clear();
     this.arrived = 0;
     this.lockT = -1;
     this.burstDone = false;
@@ -402,7 +404,7 @@ export class Bench {
     if (!this.initialized) {
       // First snapshot: show the current state without replaying history.
       this.initialized = true;
-      for (const p of v.pledges) this.known.set(p.id, p.status);
+      for (const p of v.pledges) { this.known.set(p.id, p.status); if (p.approved) this.approvedSeen.add(p.id); }
       const held = v.pledges.filter((p) => p.status === 'received' || p.status === 'paid').reduce((s, p) => s + p.amount, 0);
       this.arrived = held / this.goal;
       const target = this.dockTarget();
@@ -414,6 +416,11 @@ export class Bench {
 
     let stagger = 0;
     for (const p of v.pledges) {
+      if (p.approved && !this.approvedSeen.has(p.id)) {
+        this.approvedSeen.add(p.id);
+        this.launchApproval(p.backer, stagger);
+        stagger += 0.12;
+      }
       const before = this.known.get(p.id);
       this.known.set(p.id, p.status);
       if (before === p.status) continue;
@@ -430,7 +437,7 @@ export class Bench {
 
   private dockTarget() {
     const n = this.parts.length;
-    if (this.status === 'settling' || this.status === 'settled') return n;
+    if (this.status === 'settling' || this.status === 'settled' || this.status === 'approving') return n;
     return Math.min(n - 1, Math.floor(clamp01(this.arrived) * n + 1e-6));
   }
 
@@ -455,6 +462,20 @@ export class Bench {
     c.label = el;
     if (refund) this.arrived = Math.max(0, this.arrived - frac);
     this.comets.push(c);
+  }
+
+  /** Approval mode: a backer's approval flies in as a small gold spark (no money moves). */
+  private launchApproval(backer: string, delay: number) {
+    const a = Math.random() * Math.PI * 2;
+    const from = new THREE.Vector3(Math.sin(a) * RING_R, 0.05, Math.cos(a) * RING_R);
+    const to = new THREE.Vector3(0, ITEM_Y + this.item.height * 0.5 * this.itemScale, 0);
+    const ctrl = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 1.2, 0));
+    const el = document.createElement('div');
+    el.className = 'bench-label is-approve';
+    el.innerHTML = `<b>&#10003; approved</b><span>${escapeHtml(backer)}</span>`;
+    el.style.opacity = '0';
+    this.labelsEl.appendChild(el);
+    this.comets.push({ from, ctrl, to, t: 0, dur: 0.8, delay, color: COLORS.gold.clone(), refund: false, frac: 0, label: el, labelPos: from.clone().multiplyScalar(1.12).setY(0.7), labelAge: 0 });
   }
 
   private ejectAll(instant: boolean) {
@@ -549,7 +570,7 @@ export class Bench {
 
     // docking according to landed progress
     const target = this.dockTarget();
-    if (this.status === 'funding' || ((this.status === 'settling' || this.status === 'settled') && !flying)) {
+    if (this.status === 'funding' || ((this.status === 'settling' || this.status === 'settled' || this.status === 'approving') && !flying)) {
       let launched = 0;
       for (const p of this.parts) {
         if (p.index < target && p.state === 'floating') {
@@ -671,7 +692,11 @@ export class Bench {
     ru.uTime.value = t;
     this.pulse = Math.max(0, this.pulse - dt * 1.4);
     ru.uPulse.value = this.pulse + (this.phase === 'showcase' ? 0.25 + 0.15 * Math.sin(t * 2) : 0);
-    (ru.uColor.value as THREE.Color).copy(accentNow);
+    if (this.status === 'approving') {
+      const breathe = 0.5 + 0.5 * Math.sin(t * 2.4);
+      (ru.uColor.value as THREE.Color).copy(accentNow).lerp(new THREE.Color('#e8f6ff'), 0.55 + 0.25 * breathe);
+      ru.uPulse.value = Math.max(ru.uPulse.value, 0.25 + 0.3 * breathe);
+    } else (ru.uColor.value as THREE.Color).copy(accentNow);
 
     // shockwave
     const su = this.shock.material.uniforms;

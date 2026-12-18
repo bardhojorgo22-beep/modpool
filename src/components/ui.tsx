@@ -91,6 +91,7 @@ export function PledgeBadge({ status, wasHeld = true }: { status: PledgeStatus; 
 
 export const CAMPAIGN_LABEL: Record<CampaignStatus, { label: string; cls: string }> = {
   funding: { label: 'Funding', cls: 'text-cyan border-cyan/30 bg-cyan/[0.06]' },
+  approving: { label: 'Goal held · backers approving', cls: 'text-[#cfe9ff] border-white/25 bg-white/[0.06]' },
   settling: { label: 'Goal reached · settling', cls: 'text-gold border-gold/40 bg-gold/[0.08]' },
   settled: { label: 'Funded · creator paid', cls: 'text-gold border-gold/40 bg-gold/[0.08]' },
   refunding: { label: 'Missed · refunding', cls: 'text-refund border-refund/40 bg-refund/[0.08]' },

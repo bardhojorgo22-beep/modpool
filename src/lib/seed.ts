@@ -12,6 +12,8 @@ export interface SeedCampaign {
   deadlineIn: number;
   /** Demo mode only: simulated pledges already held when the page loads. */
   demoPledges: number[];
+  release?: 'auto' | 'approval';
+  approvalWindowSec?: number;
 }
 
 export const SEED: SeedCampaign[] = [
@@ -19,8 +21,8 @@ export const SEED: SeedCampaign[] = [
     blurb: 'Ten energy-edged swords for the Neon Foundry mod, each with its own hilt, guard and charge animation. Models, textures and balance pass included.',
     goalCkb: 60, deadlineIn: 3 * DAY, demoPledges: [4, 2.5, 6, 3, 5] },
   { id: 'bastion-mk2', item: 'shield', title: 'Bastion MK-II shield set', creator: 'hexwright',
-    blurb: 'A modular plated shield with a reactive core: six armor segments, a parry pulse and three faction trims for the Hexgrid arena mod.',
-    goalCkb: 40, deadlineIn: 2 * DAY + 5 * HOUR, demoPledges: [5, 3, 8, 2, 4, 6] },
+    blurb: 'A modular plated shield with a reactive core: six armor segments, a parry pulse and three faction trims for the Hexgrid arena mod. Backers approve the release: funds stay locked until a majority says ship it.',
+    goalCkb: 40, deadlineIn: 2 * DAY + 5 * HOUR, demoPledges: [5, 3, 8, 2, 4, 6], release: 'approval', approvalWindowSec: 180 },
   { id: 'conduit-staff', item: 'staff', title: 'Conduit staff + 4 casting FX', creator: 'voltmage',
     blurb: 'A three-prong conduit staff with a floating core crystal, plus four new casting effects and sounds for the Static Rite mod.',
     goalCkb: 80, deadlineIn: 6 * DAY, demoPledges: [3, 2, 4] },

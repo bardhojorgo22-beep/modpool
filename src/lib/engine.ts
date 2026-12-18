@@ -26,6 +26,8 @@ export interface CreateCampaignInput {
   goalCkb: number;
   deadline: number;
   id?: string;
+  release?: 'auto' | 'approval';
+  approvalWindowSec?: number;
 }
 
 const HOUR = 3600_000;
@@ -72,8 +74,13 @@ export class CampaignEngine {
     if (!(input.goalCkb >= 1 && input.goalCkb <= 100_000)) throw new Error('goal must be 1-100000 CKB');
     const span = input.deadline - now;
     if (!(span >= MIN_DEADLINE_MS && span <= MAX_DEADLINE_MS)) throw new Error('deadline must be between 20 seconds and 13 days from now');
+    const release = input.release === 'approval' ? 'approval' : 'auto';
+    const windowSec = input.approvalWindowSec ?? 120;
+    if (release === 'approval' && !(windowSec >= 20 && windowSec <= 6 * 3600)) throw new Error('approval window must be 20 seconds to 6 hours');
     const c: Campaign = {
       id: input.id ?? rid('c'),
+      release,
+      approvalWindowMs: release === 'approval' ? windowSec * 1000 : undefined,
       title,
       creator: input.creator?.trim() || 'anonymous',
       blurb: input.blurb?.trim() ?? '',
@@ -104,7 +111,8 @@ export class CampaignEngine {
       paymentHash,
       description: `Modpool pledge: ${c.title}`.slice(0, 120),
       expirySec: Math.ceil(Math.min(remaining, OPEN_TTL_MS) / 1000) + 60,
-      finalExpiryDeltaMs: Math.min(14 * 24 * HOUR, Math.max(16 * HOUR, remaining + 2 * HOUR)),
+      // Held funds must outlive the deadline plus any approval window.
+      finalExpiryDeltaMs: Math.min(14 * 24 * HOUR, Math.max(16 * HOUR, remaining + (c.approvalWindowMs ?? 0) + 2 * HOUR)),
     });
     const p: Pledge = {
       id: rid('p'), campaignId, backer: args.backer?.trim().slice(0, 32) || 'anon', amount, paymentHash, preimage, invoice,
@@ -125,10 +133,38 @@ export class CampaignEngine {
     return { pledge: publicPledge(p) };
   }
 
+  /** Approval mode: a backer approves releasing their held pledge to the creator. */
+  approve(campaignId: string, pledgeId: string) {
+    const c = this.store.getCampaign(campaignId);
+    if (!c) throw new Error('campaign not found');
+    if (c.status !== 'approving') throw new Error(`campaign is ${c.status}, not awaiting approval`);
+    const p = this.store.getPledge(pledgeId);
+    if (!p || p.campaignId !== campaignId) throw new Error('pledge not found');
+    if (p.status !== 'received') throw new Error(`pledge is ${p.status}`);
+    if (p.approved) return;
+    p.approved = true;
+    p.updatedAt = this.now();
+    this.store.putPledge(p);
+    this.emit({ campaignId, kind: 'pledge', pledgeId, to: 'approved' });
+    this.advance(campaignId);
+  }
+
+  /** Demo control: approve held pledges (oldest first) until a majority of the held amount has approved. */
+  approveMajority(campaignId: string) {
+    const ps = this.store.listPledges(campaignId).filter((p) => p.status === 'received');
+    const held = ps.reduce((s, p) => s + p.amount, 0);
+    let ok = ps.filter((p) => p.approved).reduce((s, p) => s + p.amount, 0);
+    for (const p of ps) {
+      if (ok * 2 > held) break;
+      if (!p.approved) { this.approve(campaignId, p.id); ok += p.amount; }
+    }
+  }
+
   /** Demo control: move a funding campaign's deadline to now. The normal refund path then runs. */
   expireNow(campaignId: string) {
     const c = this.store.getCampaign(campaignId);
     if (!c) throw new Error('campaign not found');
+    if (c.status === 'approving') { c.approveBy = this.now(); this.store.putCampaign(c); this.emit({ campaignId, kind: 'campaign', to: 'approving' }); return; }
     if (c.status !== 'funding') throw new Error(`campaign is ${c.status}`);
     c.deadline = this.now();
     this.store.putCampaign(c);
@@ -204,7 +240,8 @@ export class CampaignEngine {
     if (next === c.status) return;
     const from = c.status;
     c.status = next;
-    if (next === 'settling') c.goalReachedAt = now;
+    if (next === 'settling' && !c.goalReachedAt) c.goalReachedAt = now;
+    if (next === 'approving') { c.goalReachedAt = now; c.approveBy = now + (c.approvalWindowMs ?? 120_000); }
     if (next === 'settled' || next === 'refunded') c.closedAt = now;
     this.store.putCampaign(c);
     this.emit({ campaignId, kind: 'campaign', from, to: next });

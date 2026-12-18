@@ -95,3 +95,25 @@ describe('accepting pledges', () => {
     expect(canAcceptPledge({ status: 'funding', deadline: 10 }, [...full.slice(1), { status: 'paid' as const }], 0, 100).ok).toBe(true);
   });
 });
+
+describe('approval-mode release', () => {
+  const c = (status: any, approveBy?: number) => ({ status, goal: 20, deadline: 1000, release: 'approval' as const, approveBy });
+  const A = (status: PledgeStatus, amount: number, approved = false) => ({ ...P(status, amount), approved });
+  it('goal held -> approving (not settling)', () => {
+    expect(decideCampaign(c('funding'), [A('received', 20)], 500)).toBe('approving');
+  });
+  it('strict majority of the held amount settles', () => {
+    expect(decideCampaign(c('approving', 5000), [A('received', 10, true), A('received', 10)], 600)).toBe('approving'); // exactly 50%
+    expect(decideCampaign(c('approving', 5000), [A('received', 11, true), A('received', 10)], 600)).toBe('settling');
+  });
+  it('window ends without majority -> refunding', () => {
+    expect(decideCampaign(c('approving', 5000), [A('received', 5, true), A('received', 15)], 5000)).toBe('refunding');
+  });
+  it('held funds stay locked while voting; unpaid invoices are withdrawn', () => {
+    expect(pledgeIntent('approving', P('received'), 0)).toBe('none');
+    expect(pledgeIntent('approving', P('open'), 0)).toBe('cancel');
+  });
+  it('approving campaigns accept no new pledges', () => {
+    expect(canAcceptPledge({ status: 'approving', deadline: 10_000 }, [], 0, 100).ok).toBe(false);
+  });
+});

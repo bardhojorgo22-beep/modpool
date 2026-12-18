@@ -22,12 +22,16 @@ export type PledgeIntent = 'none' | 'settle' | 'cancel';
 /**
  * Campaign lifecycle.
  *   funding    accepting pledges
+ *   approving  goal held; waiting for backers to approve release (approval mode only)
  *   settling   goal reached: every held pledge is being settled
  *   settled    every pledge final, creator paid
  *   refunding  deadline passed under goal: every pledge is being cancelled
  *   refunded   every pledge final, backers refunded
  */
-export type CampaignStatus = 'funding' | 'settling' | 'settled' | 'refunding' | 'refunded';
+export type CampaignStatus = 'funding' | 'approving' | 'settling' | 'settled' | 'refunding' | 'refunded';
+
+/** auto: settle the moment the goal is held. approval: hold until backers approve release by majority. */
+export type ReleaseMode = 'auto' | 'approval';
 
 export interface Campaign {
   id: string;
@@ -43,6 +47,11 @@ export interface Campaign {
   status: CampaignStatus;
   goalReachedAt?: number;
   closedAt?: number;
+  release: ReleaseMode;
+  /** approval mode: how long backers have to approve once the goal is held. */
+  approvalWindowMs?: number;
+  /** approval mode: set when the goal is reached. */
+  approveBy?: number;
 }
 
 export interface Pledge {
@@ -56,6 +65,8 @@ export interface Pledge {
   invoice: string;
   status: PledgeStatus;
   intent: PledgeIntent;
+  /** approval mode: this backer approved releasing funds to the creator. */
+  approved?: boolean;
   attempts: number;
   lastError?: string;
   createdAt: number;
@@ -71,6 +82,7 @@ export interface CampaignTotals {
   paid: number;
   refunded: number; // cancelled after being received
   pending: number; // open
+  approved: number; // held amount whose backers approved release
   backers: number;
   counts: Record<PledgeStatus, number>;
 }

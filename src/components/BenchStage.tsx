@@ -48,7 +48,7 @@ export function BenchStage({ snap, hud = true, className = '', offsetX = 0 }: { 
 }
 
 function push(b: Bench, s: CampaignSnapshot) {
-  b.sync({ id: s.campaign.id, item: s.campaign.item, goal: s.campaign.goal, status: s.campaign.status, pledges: s.pledges.map((p) => ({ id: p.id, status: p.status, amount: p.amount, backer: p.backer })) });
+  b.sync({ id: s.campaign.id, item: s.campaign.item, goal: s.campaign.goal, status: s.campaign.status, pledges: s.pledges.map((p) => ({ id: p.id, status: p.status, amount: p.amount, backer: p.backer, approved: p.approved })) });
 }
 
 function useCountUp(target: number, rate = 6) {
@@ -69,6 +69,28 @@ function useCountUp(target: number, rate = 6) {
   return v;
 }
 
+function ApprovalOverlay({ snap }: { snap: CampaignSnapshot }) {
+  const { campaign: c, totals: t } = snap;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(i); }, []);
+  const share = t.held ? t.approved / t.held : 0;
+  const left = Math.max(0, (c.approveBy ?? now) - now);
+  return (
+    <div className="absolute left-5 top-[30%] flex w-[300px] flex-col items-start lg:left-7">
+      <div className="rise font-display text-[13px] font-semibold uppercase tracking-[0.24em] text-[#cfe9ff]">Goal held · funds locked</div>
+      <div className="rise mt-2 font-display text-[34px] font-bold uppercase leading-none tracking-[0.1em] text-fg lg:text-[40px]">Backers vote</div>
+      <div className="rise mt-4 w-full rounded-xl border border-white/15 bg-black/50 p-3 backdrop-blur">
+        <div className="flex justify-between font-mono text-[11px] text-muted"><span>approved</span><span className="tabular">{Math.round(share * 100)}% · need &gt;50%</span></div>
+        <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#ffe2a6] to-gold transition-[width] duration-500" style={{ width: `${share * 100}%` }} />
+          <div className="absolute inset-y-[-2px] left-1/2 w-px bg-white/70" />
+        </div>
+        <div className="mt-2 font-mono text-[11px] text-dim tabular">{Math.floor(left / 60000)}:{String(Math.floor((left % 60000) / 1000)).padStart(2, '0')} left · no majority = everyone refunded</div>
+      </div>
+    </div>
+  );
+}
+
 function Hud({ snap, phase }: { snap: CampaignSnapshot; phase: BenchPhase }) {
   const { campaign: c, totals: t } = snap;
   const held = useCountUp(t.held);
@@ -79,6 +101,7 @@ function Hud({ snap, phase }: { snap: CampaignSnapshot; phase: BenchPhase }) {
   const wereHeld = snap.pledges.filter((p) => p.receivedAt).length;
   const released = snap.pledges.filter((p) => p.receivedAt && p.status === 'cancelled').length;
   const showStamp = success && (phase === 'showcase');
+  const approving = c.status === 'approving';
 
   return (
     <div className="pointer-events-none absolute inset-0">
@@ -123,6 +146,9 @@ function Hud({ snap, phase }: { snap: CampaignSnapshot; phase: BenchPhase }) {
           </div>
         </div>
       )}
+
+      {/* approval vote */}
+      {approving && <ApprovalOverlay snap={snap} />}
 
       {/* refund ticker */}
       {failing && (
