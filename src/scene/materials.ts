@@ -89,7 +89,8 @@ export function floorMaterial() {
         float fade = exp(-d * 0.16);
         float pool = exp(-d * d * 0.18) * uGlow;
         vec3 col = uColor * (g * fade * 0.16 + pool * 0.05);
-        float alpha = mix(0.5, 1.0, smoothstep(0.8, 11.0, d));
+        col += vec3(0.010, 0.016, 0.026) * smoothstep(7.0, 15.5, d); // haze toward the wall: no hard horizon
+        float alpha = mix(0.36, 1.0, smoothstep(0.6, 10.0, d));
         vec3 far = vec3(0.010, 0.013, 0.020);
         gl_FragColor = vec4(far * (1.0 - uDim * 0.5) + col, alpha);
       }`,
@@ -112,7 +113,7 @@ export function backdropMaterial() {
         float h = vUv.y;
         float vfade = smoothstep(0.04, 0.3, h) * smoothstep(1.0, 0.55, h);
         float scan = exp(-pow((h - fract(uTime * 0.05)) * 18.0, 2.0)) * 0.6;
-        vec3 base = mix(vec3(0.010, 0.013, 0.020), vec3(0.016, 0.024, 0.04), smoothstep(0.0, 0.6, h));
+        vec3 base = mix(vec3(0.020, 0.029, 0.046), vec3(0.016, 0.024, 0.04), smoothstep(0.0, 0.6, h));
         vec3 col = base + uColor * (strip * 0.025 + big * 0.10 + scan * 0.03) * vfade;
         gl_FragColor = vec4(col * (1.0 - uDim * 0.65), 1.0);
       }`,

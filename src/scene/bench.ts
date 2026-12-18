@@ -146,6 +146,14 @@ export class Bench {
   private frames = 0;
 
   /** Debug/screenshot helper: current scene state (exposed as window.__bench in the browser). */
+  /** Debug: hide/show a scene layer by name (wall, beam, floor, mirror, dust, ring). */
+  toggle(name: string) {
+    const o = this.named.get(name);
+    if (o) o.visible = !o.visible;
+    return o?.visible;
+  }
+  private named = new Map<string, THREE.Object3D>();
+
   debug() {
     const count = (st: PartState) => this.parts.filter((p) => p.state === st).length;
     return { phase: this.phase, status: this.status, arrived: +this.arrived.toFixed(3), docked: count('docked'), flying: count('flying'), floating: count('floating'), ejected: count('ejected'), comets: this.comets.length, frames: this.frames, time: +this.time.toFixed(2) };
@@ -187,22 +195,26 @@ export class Bench {
     this.reflector = new Reflector(new THREE.CircleGeometry(30, 64), { textureWidth: 1024, textureHeight: 1024, color: 0x9aa6b8, clipBias: 0.003 });
     this.reflector.rotation.x = -Math.PI / 2;
     this.scene.add(this.reflector);
+    this.named.set('mirror', this.reflector);
     this.floorMat = floorMaterial();
     const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), this.floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.004;
     floor.renderOrder = 1;
     this.scene.add(floor);
+    this.named.set('floor', floor);
 
     this.backdropMat = backdropMaterial();
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 14, 96, 1, true), this.backdropMat);
     wall.position.y = 6.5;
     this.scene.add(wall);
+    this.named.set('wall', wall);
 
     this.beamMat = beamMaterial();
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.45, 7.4, 64, 1, true), this.beamMat);
     beam.position.y = 3.75;
     this.scene.add(beam);
+    this.named.set('beam', beam);
 
     this.buildPedestal();
 
@@ -224,6 +236,8 @@ export class Bench {
     this.scene.add(this.particles.points);
     this.dust = this.makeDust();
     this.scene.add(this.dust);
+    this.named.set('dust', this.dust);
+    this.named.set('ring', this.ring);
 
     this.root.position.y = ITEM_Y;
     this.scene.add(this.root, this.blueprintGroup);
@@ -633,7 +647,7 @@ export class Bench {
       p.solidMat.opacity = p.solidLevel * ap;
       p.solidMat.depthWrite = p.solidLevel > 0.9;
       p.solidMat.emissive.copy(p.spec.accent ? accentNow : new THREE.Color(1, 1, 1).lerp(accentNow, 0.5));
-      p.solidMat.emissiveIntensity = (p.spec.accent ? 2.2 + this.success * 0.6 : 0) * (1 - this.dim * 0.7) + fl * 1.2;
+      p.solidMat.emissiveIntensity = (p.spec.accent ? 2.2 - this.success * 0.8 : 0) * (1 - this.dim * 0.7) + fl * 1.2;
       p.edgeMat.color.copy(accentNow).multiplyScalar(1.7 + fl * 2.5 - this.success * 0.5);
       p.edgeMat.opacity = (0.35 + 0.6 * Math.max(p.solidLevel, p.holoLevel)) * ap * (1 - this.dim * 0.5);
       p.holo.visible = p.holoLevel > 0.01;

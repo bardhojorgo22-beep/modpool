@@ -51,9 +51,13 @@ if (plan === 'campaign' || plan === 'all') {
   await wait(4500); await snap(p, 'campaign-goal');
   await wait(3500); await snap(p, 'campaign-showcase');
   await p.close();
-  const s = await open('/c/bastion-mk2?stage');
-  await wait(3500); await snap(s, 'stage-shield');
-  await s.close();
+  for (const [id, name] of [['bastion-mk2', 'shield'], ['conduit-staff', 'staff'], ['deepcore-pick', 'pickaxe']]) {
+    const s = await open(`/c/${id}?stage`);
+    await wait(2500); await snap(s, `stage-${name}-building`);
+    await s.keyboard.press('f');
+    await wait(9000); await snap(s, `stage-${name}-funded`);
+    await s.close();
+  }
 }
 
 if (plan === 'refund' || plan === 'all') {

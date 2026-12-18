@@ -16,6 +16,7 @@ export function CampaignView({ id }: { id: string }) {
   useEffect(() => { setStage(new URLSearchParams(window.location.search).has('stage')); }, []);
   useEffect(() => { const t = setTimeout(() => !snap && setMissing(true), 4000); return () => clearTimeout(t); }, [snap]);
 
+  useHotkeys(id, snap?.campaign.status === 'funding');
   if (stage) return <BenchStage snap={snap} className="h-dvh w-full" />;
 
   return (
@@ -31,6 +32,22 @@ export function CampaignView({ id }: { id: string }) {
       </main>
     </div>
   );
+}
+
+/** Recording hotkeys: F = fire to goal, S = fire 3 small, E = end deadline. Ignored while typing. */
+function useHotkeys(id: string, open: boolean) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (!open || e.metaKey || e.ctrlKey || e.altKey || t.closest('input,textarea')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'f') void data.fire(id, 7, true).catch(() => {});
+      if (k === 's') void data.fire(id, 3, false).catch(() => {});
+      if (k === 'e') void data.expire(id).catch(() => {});
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [id, open]);
 }
 
 function Panel({ snap }: { snap: CampaignSnapshot }) {
@@ -182,7 +199,7 @@ function DemoControls({ snap }: { snap: CampaignSnapshot }) {
         <button disabled={!open} onClick={run('Firing 3', () => data.fire(snap.campaign.id, 3, false))} className="btn-ghost rounded-lg px-2 py-2 disabled:opacity-40">Fire 3 small</button>
         <button disabled={!open} onClick={run('Expiring', () => data.expire(snap.campaign.id))} className="btn-ghost rounded-lg px-2 py-2 text-refund/90 disabled:opacity-40">End deadline</button>
       </div>
-      {note && <p className="mt-2 font-mono text-[11px] text-dim">{note}</p>}
+      <p className="mt-2 font-mono text-[10.5px] text-dim">{note || 'Hotkeys: F fire to goal · S fire 3 small · E end deadline. Add ?stage to the URL for a full-screen bench.'}</p>
     </div>
   );
 }
