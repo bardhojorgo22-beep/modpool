@@ -2,6 +2,8 @@
 // the outcome independently against both nodes' RPC.
 //   Campaign A: goal reached -> every pledge settled (Paid), creator receives the sum.
 //   Campaign B: deadline missed -> every pledge cancelled, backer balance restored.
+//   Campaign C: approval mode, funds stay held during the vote, majority -> settled.
+//   Campaign D: approval mode, no majority before the window ends -> refunded.
 // Usage: node scripts/live-e2e.mjs [baseUrl]   (live server must be running)
 import fs from 'node:fs';
 import { B, C, rpc, balances, ckb } from './gate/fiber.mjs';
@@ -75,6 +77,38 @@ log(`B refunded: ${bDone.s.pledges.map((p) => p.status).join(',')}`);
 const bB = await quiet();
 log(`after B: B local ${ckb(bB.b_local)} CKB (change during B: ${ckb(bA.b_local - bB.b_local)} CKB)`);
 
+// ---------- C: approval mode, majority approves ----------
+const cc = await api('/api/campaigns', { title: 'E2E approval: majority releases', creator: 'e2e', item: 'staff', goalCkb: 3, deadline: Date.now() + 10 * 60_000, release: 'approval', approvalWindowSec: 120 });
+log(`C created ${cc.id} goal 3 CKB, release=approval`);
+const cIds = [];
+for (const amt of [1, 1, 1]) { const r = await api(`/api/campaigns/${cc.id}/pledges`, { amountCkb: amt, backer: 'e2e-backer', pay: true }); cIds.push(r.pledge); }
+const cVote = await waitStatus(cc.id, ['approving'], 20_000);
+await sleep(1500); // the engine must NOT settle while backers vote
+const cHeldOnNode = [];
+for (const p of cIds) cHeldOnNode.push((await rpc(C, 'get_invoice', { payment_hash: p.paymentHash })).status);
+log(`C goal held -> ${cVote.s.campaign.status}; after 1.5 s invoices on node C: ${cHeldOnNode.join(',')} (expect all Received)`);
+await api(`/api/campaigns/${cc.id}/approve`, { pledgeId: cIds[0].id });
+await sleep(800);
+const cOne = await api(`/api/campaigns/${cc.id}`);
+log(`C 1 of 3 approved (33%) -> ${cOne.campaign.status}`);
+await api(`/api/campaigns/${cc.id}/approve`, { pledgeId: cIds[1].id });
+const cDone = await waitStatus(cc.id, ['settled'], 30_000);
+log(`C 2 of 3 approved (67%) -> settled: ${cDone.s.pledges.map((p) => p.status).join(',')}`);
+const bC = await quiet();
+
+// ---------- D: approval mode, no majority before the window ends ----------
+const dc = await api('/api/campaigns', { title: 'E2E approval: vote lapses', creator: 'e2e', item: 'pickaxe', goalCkb: 2, deadline: Date.now() + 10 * 60_000, release: 'approval', approvalWindowSec: 20 });
+log(`D created ${dc.id} goal 2 CKB, release=approval, window 20 s`);
+const dIds = [];
+for (const amt of [1, 1]) { const r = await api(`/api/campaigns/${dc.id}/pledges`, { amountCkb: amt, backer: 'e2e-backer', pay: true }); dIds.push(r.pledge); }
+await waitStatus(dc.id, ['approving'], 20_000);
+await api(`/api/campaigns/${dc.id}/approve`, { pledgeId: dIds[0].id });
+log('D 1 of 2 approved (exactly 50%, not a majority); waiting for the window to close');
+const dDone = await waitStatus(dc.id, ['refunded'], 60_000);
+log(`D window closed -> refunded: ${dDone.s.pledges.map((p) => p.status).join(',')}`);
+const bD = await quiet();
+log(`after C+D: B local ${ckb(bD.b_local)} CKB (C moved ${ckb(bB.b_local - bC.b_local)} CKB, D changed ${ckb(bC.b_local - bD.b_local)} CKB)`);
+
 // ---------- independent verification against the nodes ----------
 const check = [];
 for (const p of aDone.s.pledges) {
@@ -87,15 +121,26 @@ for (const p of bDone.s.pledges) {
   const pay = (await rpc(B, 'get_payment', { payment_hash: p.paymentHash })).status;
   check.push({ campaign: 'B', hash: p.paymentHash, amount: p.amount / 1e8, invoice_on_C: inv, payment_on_B: pay, ok: inv === 'Cancelled' && pay === 'Failed' });
 }
+for (const [tag, snap, want, wantPay] of [['C', cDone.s, 'Paid', 'Success'], ['D', dDone.s, 'Cancelled', 'Failed']]) {
+  for (const p of snap.pledges) {
+    const inv = (await rpc(C, 'get_invoice', { payment_hash: p.paymentHash })).status;
+    const pay = (await rpc(B, 'get_payment', { payment_hash: p.paymentHash })).status;
+    check.push({ campaign: tag, hash: p.paymentHash, amount: p.amount / 1e8, invoice_on_C: inv, payment_on_B: pay, ok: inv === want && pay === wantPay });
+  }
+}
 for (const c of check) log(`verify ${c.campaign} ${c.hash.slice(0, 14)}… ${c.amount} CKB: C=${c.invoice_on_C} B=${c.payment_on_B} ${c.ok ? 'OK' : 'MISMATCH'}`);
 const passA = movedA === 650_000_000n && check.filter((c) => c.campaign === 'A').every((c) => c.ok);
 const passB = bA.b_local === bB.b_local && check.filter((c) => c.campaign === 'B').every((c) => c.ok);
 log(`RESULT A (goal reached, all settled, creator +6.5 CKB): ${passA ? 'PASS' : 'FAIL'}`);
 log(`RESULT B (deadline missed, all refunded, backer balance unchanged): ${passB ? 'PASS' : 'FAIL'}`);
+const passC = cHeldOnNode.every((s) => s === 'Received') && bB.b_local - bC.b_local === 300_000_000n && check.filter((c) => c.campaign === 'C').every((c) => c.ok);
+const passD = bC.b_local === bD.b_local && check.filter((c) => c.campaign === 'D').every((c) => c.ok);
+log(`RESULT C (approval: held during vote, majority -> all settled, creator +3 CKB): ${passC ? 'PASS' : 'FAIL'}`);
+log(`RESULT D (approval: 50% is not a majority, window ends -> all refunded): ${passD ? 'PASS' : 'FAIL'}`);
 
 fs.mkdirSync('evidence', { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 fs.writeFileSync(`evidence/live-e2e-${stamp}.log`, lines.join('\n') + '\n');
-fs.writeFileSync(`evidence/live-e2e-${stamp}.json`, JSON.stringify({ passA, passB, campaigns: [a.id, bc.id], check }, null, 2));
+fs.writeFileSync(`evidence/live-e2e-${stamp}.json`, JSON.stringify({ passA, passB, passC, passD, campaigns: [a.id, bc.id, cc.id, dc.id], check }, null, 2));
 console.log(`saved evidence/live-e2e-${stamp}.{log,json}`);
-process.exit(passA && passB ? 0 : 1);
+process.exit(passA && passB && passC && passD ? 0 : 1);

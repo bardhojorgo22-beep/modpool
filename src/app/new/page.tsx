@@ -16,6 +16,8 @@ export default function NewCampaign() {
   const [item, setItem] = useState<ItemType>('sword');
   const [goal, setGoal] = useState('25');
   const [deadline, setDeadline] = useState(DEADLINES[3][1]);
+  const [release, setRelease] = useState<'auto' | 'approval'>('auto');
+  const [windowSec, setWindowSec] = useState(180);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -23,7 +25,7 @@ export default function NewCampaign() {
     e.preventDefault();
     setBusy(true); setErr('');
     try {
-      const c = await data.create({ title, creator, blurb, item, goalCkb: Number(goal), deadline: Date.now() + deadline });
+      const c = await data.create({ title, creator, blurb, item, goalCkb: Number(goal), deadline: Date.now() + deadline, release, approvalWindowSec: windowSec });
       router.push(`/c/${c.id}`);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   }
@@ -64,6 +66,23 @@ export default function NewCampaign() {
               ))}
             </div>
             <p className="mt-2 text-[12px] text-dim">Hold invoices can lock funds for at most 14 days, so deadlines are capped at 13.</p>
+          </Field>
+          <Field label="Release">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([['auto', 'Automatic at goal', 'Every hold settles the moment the goal is held.'], ['approval', 'Backers approve release', 'Funds stay locked at goal until backers holding a majority approve. No majority in time: everyone is refunded.']] as const).map(([k, t, d]) => (
+                <button type="button" key={k} onClick={() => setRelease(k)} className={`rounded-xl border p-4 text-left transition ${release === k ? 'glow-cyan border-cyan/60 bg-cyan/[0.06]' : 'border-line-2 bg-white/[0.02] hover:bg-white/[0.04]'}`}>
+                  <div className="text-[14px] font-medium">{t}</div><div className="mt-1 text-[12.5px] leading-relaxed text-muted">{d}</div>
+                </button>
+              ))}
+            </div>
+            {release === 'approval' && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-[12.5px] text-dim">Approval window:</span>
+                {[['1 min', 60], ['3 min', 180], ['15 min', 900], ['1 hour', 3600]].map(([l, v]) => (
+                  <button type="button" key={l} onClick={() => setWindowSec(v as number)} className={`rounded-lg border px-3 py-1.5 font-mono text-[12px] ${windowSec === v ? 'border-cyan/60 bg-cyan/[0.08] text-fg' : 'border-line-2 text-muted hover:text-fg'}`}>{l}</button>
+                ))}
+              </div>
+            )}
           </Field>
           <Field label="Pitch (optional)">
             <textarea value={blurb} onChange={(e) => setBlurb(e.target.value)} rows={3} maxLength={400} placeholder="What backers get, and when." className="field w-full resize-none px-3.5 py-3 text-[14.5px] outline-none placeholder:text-dim" />

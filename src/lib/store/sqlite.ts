@@ -27,15 +27,23 @@ export class SqliteStore implements Store {
       );
       CREATE INDEX IF NOT EXISTS pledges_campaign ON pledges(campaign_id, created_at);
     `);
+    // Additive migrations (approval-mode release).
+    const cols = (t: string) => new Set(this.db.prepare(`PRAGMA table_info(${t})`).all().map((r: any) => r.name));
+    const cc = cols('campaigns');
+    if (!cc.has('release')) this.db.exec(`ALTER TABLE campaigns ADD COLUMN release TEXT NOT NULL DEFAULT 'auto'`);
+    if (!cc.has('approval_window_ms')) this.db.exec('ALTER TABLE campaigns ADD COLUMN approval_window_ms INTEGER');
+    if (!cc.has('approve_by')) this.db.exec('ALTER TABLE campaigns ADD COLUMN approve_by INTEGER');
+    if (!cols('pledges').has('approved')) this.db.exec('ALTER TABLE pledges ADD COLUMN approved INTEGER NOT NULL DEFAULT 0');
   }
 
   private toCampaign = (r: any): Campaign => ({
     id: r.id, title: r.title, creator: r.creator, blurb: r.blurb, item: r.item, goal: r.goal, deadline: r.deadline,
     createdAt: r.created_at, status: r.status, goalReachedAt: r.goal_reached_at ?? undefined, closedAt: r.closed_at ?? undefined,
+    release: r.release ?? 'auto', approvalWindowMs: r.approval_window_ms ?? undefined, approveBy: r.approve_by ?? undefined,
   });
   private toPledge = (r: any): Pledge => ({
     id: r.id, campaignId: r.campaign_id, backer: r.backer, amount: r.amount, paymentHash: r.payment_hash, preimage: r.preimage,
-    invoice: r.invoice, status: r.status, intent: r.intent, attempts: r.attempts, lastError: r.last_error ?? undefined,
+    invoice: r.invoice, status: r.status, intent: r.intent, approved: !!r.approved, attempts: r.attempts, lastError: r.last_error ?? undefined,
     createdAt: r.created_at, receivedAt: r.received_at ?? undefined, finalAt: r.final_at ?? undefined, updatedAt: r.updated_at,
   });
 
@@ -47,10 +55,11 @@ export class SqliteStore implements Store {
     return r ? this.toCampaign(r) : undefined;
   }
   putCampaign(c: Campaign) {
-    this.db.prepare(`INSERT INTO campaigns (id,title,creator,blurb,item,goal,deadline,created_at,status,goal_reached_at,closed_at)
-      VALUES (@id,@title,@creator,@blurb,@item,@goal,@deadline,@createdAt,@status,@goalReachedAt,@closedAt)
+    this.db.prepare(`INSERT INTO campaigns (id,title,creator,blurb,item,goal,deadline,created_at,status,goal_reached_at,closed_at,release,approval_window_ms,approve_by)
+      VALUES (@id,@title,@creator,@blurb,@item,@goal,@deadline,@createdAt,@status,@goalReachedAt,@closedAt,@release,@approvalWindowMs,@approveBy)
       ON CONFLICT(id) DO UPDATE SET title=@title, creator=@creator, blurb=@blurb, item=@item, goal=@goal, deadline=@deadline,
-        status=@status, goal_reached_at=@goalReachedAt, closed_at=@closedAt`).run({ goalReachedAt: null, closedAt: null, ...c });
+        status=@status, goal_reached_at=@goalReachedAt, closed_at=@closedAt, release=@release, approval_window_ms=@approvalWindowMs, approve_by=@approveBy`)
+      .run({ goalReachedAt: null, closedAt: null, approvalWindowMs: null, approveBy: null, ...c, release: c.release ?? 'auto' });
   }
   listPledges(campaignId: string) {
     return this.db.prepare('SELECT * FROM pledges WHERE campaign_id = ? ORDER BY created_at').all(campaignId).map(this.toPledge);
@@ -60,13 +69,13 @@ export class SqliteStore implements Store {
     return r ? this.toPledge(r) : undefined;
   }
   putPledge(p: Pledge) {
-    this.db.prepare(`INSERT INTO pledges (id,campaign_id,backer,amount,payment_hash,preimage,invoice,status,intent,attempts,last_error,created_at,received_at,final_at,updated_at)
-      VALUES (@id,@campaignId,@backer,@amount,@paymentHash,@preimage,@invoice,@status,@intent,@attempts,@lastError,@createdAt,@receivedAt,@finalAt,@updatedAt)
-      ON CONFLICT(id) DO UPDATE SET status=@status, intent=@intent, attempts=@attempts, last_error=@lastError,
-        received_at=@receivedAt, final_at=@finalAt, updated_at=@updatedAt`).run({ lastError: null, receivedAt: null, finalAt: null, ...p });
+    this.db.prepare(`INSERT INTO pledges (id,campaign_id,backer,amount,payment_hash,preimage,invoice,status,intent,approved,attempts,last_error,created_at,received_at,final_at,updated_at)
+      VALUES (@id,@campaignId,@backer,@amount,@paymentHash,@preimage,@invoice,@status,@intent,@approved,@attempts,@lastError,@createdAt,@receivedAt,@finalAt,@updatedAt)
+      ON CONFLICT(id) DO UPDATE SET status=@status, intent=@intent, approved=@approved, attempts=@attempts, last_error=@lastError,
+        received_at=@receivedAt, final_at=@finalAt, updated_at=@updatedAt`).run({ lastError: null, receivedAt: null, finalAt: null, ...p, approved: p.approved ? 1 : 0 });
   }
   activeCampaignIds() {
-    return this.db.prepare(`SELECT id FROM campaigns WHERE status IN ('funding','settling','refunding')
+    return this.db.prepare(`SELECT id FROM campaigns WHERE status IN ('funding','approving','settling','refunding')
       UNION SELECT DISTINCT campaign_id FROM pledges WHERE status IN ('open','received')`).all().map((r: any) => r.id);
   }
 }

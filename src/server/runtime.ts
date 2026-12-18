@@ -16,7 +16,7 @@ export function runtime(): Runtime {
   if (store.listCampaigns().length === 0) {
     // Live seed: campaigns only. Every pledge in live mode is a real hold invoice.
     for (const s of SEED) {
-      engine.createCampaign({ id: s.id, title: s.title, creator: s.creator, blurb: s.blurb, item: s.item, goalCkb: Math.min(s.goalCkb, 40), deadline: Date.now() + s.deadlineIn });
+      engine.createCampaign({ id: s.id, title: s.title, creator: s.creator, blurb: s.blurb, item: s.item, goalCkb: Math.min(s.goalCkb, 40), deadline: Date.now() + s.deadlineIn, release: s.release, approvalWindowSec: s.approvalWindowSec });
     }
   }
   engine.start(250);

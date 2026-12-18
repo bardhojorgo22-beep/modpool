@@ -38,6 +38,6 @@ export class MemoryStore implements Store {
   }
   activeCampaignIds() {
     const live = new Set([...this.pledges.values()].filter((p) => p.status === 'open' || p.status === 'received').map((p) => p.campaignId));
-    return [...this.campaigns.values()].filter((c) => c.status === 'funding' || c.status === 'settling' || c.status === 'refunding' || live.has(c.id)).map((c) => c.id);
+    return [...this.campaigns.values()].filter((c) => c.status === 'funding' || c.status === 'approving' || c.status === 'settling' || c.status === 'refunding' || live.has(c.id)).map((c) => c.id);
   }
 }

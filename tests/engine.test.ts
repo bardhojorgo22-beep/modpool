@@ -109,3 +109,47 @@ describe('CampaignEngine', () => {
     expect(events).toEqual(['campaign:funding', 'pledge:open', 'pledge:received', 'campaign:settling', 'pledge:paid', 'campaign:settled']);
   });
 });
+
+describe('CampaignEngine approval mode', () => {
+  it('goal held -> approving; majority approval -> settled', async () => {
+    const { engine, clock } = setup();
+    const c = engine.createCampaign({ title: 'Vote shield', creator: 'm', item: 'shield', goalCkb: 6, deadline: clock.now() + 60_000, release: 'approval', approvalWindowSec: 60 });
+    const ids: string[] = [];
+    for (const a of [2, 2, 2]) ids.push((await engine.createPledge(c.id, { amountCkb: a, backer: 'b' + ids.length, pay: true })).pledge.id);
+    await settleAll(engine, clock, 2);
+    expect(engine.snapshot(c.id)!.campaign.status).toBe('approving');
+    expect(engine.snapshot(c.id)!.pledges.every((p) => p.status === 'received')).toBe(true); // still held, nothing settled
+    expect(() => engine.approve(c.id, 'nope')).toThrow();
+    engine.approve(c.id, ids[0]);
+    expect(engine.snapshot(c.id)!.campaign.status).toBe('approving'); // 33%
+    engine.approve(c.id, ids[1]);
+    await settleAll(engine, clock);
+    const s = engine.snapshot(c.id)!;
+    expect(s.campaign.status).toBe('settled');
+    expect(s.pledges.map((p) => p.status)).toEqual(['paid', 'paid', 'paid']);
+  });
+
+  it('approval window ends without majority -> everyone refunded', async () => {
+    const { engine, clock } = setup();
+    const c = engine.createCampaign({ title: 'No votes', creator: 'm', item: 'staff', goalCkb: 4, deadline: clock.now() + 60_000, release: 'approval', approvalWindowSec: 30 });
+    for (const a of [2, 2]) await engine.createPledge(c.id, { amountCkb: a, backer: 'x', pay: true });
+    await settleAll(engine, clock, 2);
+    expect(engine.snapshot(c.id)!.campaign.status).toBe('approving');
+    clock.advance(31_000);
+    await settleAll(engine, clock);
+    const s = engine.snapshot(c.id)!;
+    expect(s.campaign.status).toBe('refunded');
+    expect(s.totals.refunded).toBe(4e8);
+  });
+
+  it('approveMajority approves just past 50% of the held amount', async () => {
+    const { engine, clock } = setup();
+    const c = engine.createCampaign({ title: 'Majority', creator: 'm', item: 'sword', goalCkb: 10, deadline: clock.now() + 60_000, release: 'approval', approvalWindowSec: 60 });
+    for (const a of [4, 3, 3]) await engine.createPledge(c.id, { amountCkb: a, backer: 'x', pay: true });
+    await settleAll(engine, clock, 2);
+    engine.approveMajority(c.id);
+    const s = engine.snapshot(c.id)!;
+    expect(s.totals.approved).toBe(7e8);
+    expect(s.campaign.status).toBe('settling');
+  });
+});

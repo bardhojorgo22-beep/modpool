@@ -88,6 +88,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-
 .bench-label span { font-size: 10.5px; color: #8fb3c4; letter-spacing: .02em; }
 .bench-label.is-refund { border-color: rgb(255 122 85 / 0.4); box-shadow: 0 0 22px -6px rgb(255 122 85 / 0.6); }
 .bench-label.is-refund b { color: #ffc2ad; }
+.bench-label.is-approve { border-color: rgb(255 217 138 / 0.45); box-shadow: 0 0 22px -6px rgb(255 217 138 / 0.6); }
+.bench-label.is-approve b { color: #ffe7b8; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; }

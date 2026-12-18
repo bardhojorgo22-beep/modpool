@@ -26,6 +26,8 @@ export interface DataSource {
   fire(id: string, count: number, toGoal: boolean): Promise<number>;
   create(input: Omit<CreateCampaignInput, 'id'>): Promise<Campaign>;
   expire(id: string): Promise<void>;
+  approve(id: string, pledgeId: string): Promise<void>;
+  approveMajority(id: string): Promise<void>;
   status(): Promise<NodeStatus>;
 }
 
@@ -39,7 +41,7 @@ function demoEngine() {
   const ready = (async () => {
     const base = Date.now() - 3 * 3600_000;
     for (const [i, s] of SEED.entries()) {
-      engine.createCampaign({ id: s.id, title: s.title, creator: s.creator, blurb: s.blurb, item: s.item, goalCkb: s.goalCkb, deadline: Date.now() + s.deadlineIn });
+      engine.createCampaign({ id: s.id, title: s.title, creator: s.creator, blurb: s.blurb, item: s.item, goalCkb: s.goalCkb, deadline: Date.now() + s.deadlineIn, release: s.release, approvalWindowSec: s.approvalWindowSec });
       const c = engine.store.getCampaign(s.id)!;
       engine.store.putCampaign({ ...c, createdAt: base + i * 1000 });
       for (const a of s.demoPledges) await engine.createPledge(s.id, { amountCkb: a, backer: randomBacker(), pay: true });
@@ -87,6 +89,8 @@ const demoSource: DataSource = {
   async create(input) { const d = demoEngine(); await d.ready; return d.engine.createCampaign(input); },
   async status() { return { mode: 'demo' }; },
   async expire(id) { const d = demoEngine(); await d.ready; d.engine.expireNow(id); },
+  async approve(id, pledgeId) { const d = demoEngine(); await d.ready; d.engine.approve(id, pledgeId); },
+  async approveMajority(id) { const d = demoEngine(); await d.ready; d.engine.approveMajority(id); },
 };
 
 // ---------- live ----------
@@ -109,6 +113,8 @@ const liveSource: DataSource = {
   create: (input) => api('/api/campaigns', { method: 'POST', body: JSON.stringify(input) }),
   status: () => api('/api/status'),
   async expire(id) { await api(`/api/campaigns/${id}/expire`, { method: 'POST', body: '{}' }); },
+  async approve(id, pledgeId) { await api(`/api/campaigns/${id}/approve`, { method: 'POST', body: JSON.stringify({ pledgeId }) }); },
+  async approveMajority(id) { await api(`/api/campaigns/${id}/approve`, { method: 'POST', body: JSON.stringify({ majority: true }) }); },
 };
 
 export const data: DataSource = MODE === 'live' ? liveSource : demoSource;
