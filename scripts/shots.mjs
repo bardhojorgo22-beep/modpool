@@ -60,6 +60,17 @@ if (plan === 'campaign' || plan === 'all') {
   }
 }
 
+if (plan === 'approval' || plan === 'all') {
+  const p = await open('/c/bastion-mk2');
+  await wait(2500);
+  await p.keyboard.press('f');
+  await wait(9000); await snap(p, 'approval-voting');
+  await p.keyboard.press('a');
+  await wait(2500); await snap(p, 'approval-sparks');
+  await wait(5000); await snap(p, 'approval-funded');
+  await p.close();
+}
+
 if (plan === 'refund' || plan === 'all') {
   const p = await open('/c/conduit-staff');
   await wait(3000);

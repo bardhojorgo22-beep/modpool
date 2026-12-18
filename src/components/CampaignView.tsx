@@ -65,7 +65,7 @@ function Panel({ snap }: { snap: CampaignSnapshot }) {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-[13px] text-muted">
             <span className="grid h-8 w-8 place-items-center rounded-lg border hairline bg-white/[0.02]" style={{ color: accent }}><ItemGlyph item={c.item} className="h-5 w-5" /></span>
-            by <span className="font-medium text-fg">{c.creator}</span>
+            by <Link href={`/creator/${encodeURIComponent(c.creator)}`} className="font-medium text-fg underline-offset-4 hover:underline">{c.creator}</Link>
           </div>
           <CampaignBadge status={c.status} />
         </div>
