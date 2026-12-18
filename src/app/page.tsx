@@ -18,6 +18,8 @@ export default function Home() {
         <BenchStage snap={preview} hud={false} offsetX={0.17} className="absolute inset-0" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(5,7,11,0.92)_0%,rgba(5,7,11,0.55)_34%,rgba(5,7,11,0)_60%)]" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
+        {/* Mobile: text spans the full width, so dim the bench behind it a little more. */}
+        <div className="pointer-events-none absolute inset-0 bg-ink/40 sm:hidden" />
         <div className="relative mx-auto flex h-full max-w-[1480px] flex-col justify-center px-5 lg:px-8">
           <div className="max-w-[560px]">
             <div className="eyebrow rise">All-or-nothing crowdfunding on Fiber</div>
@@ -29,9 +31,9 @@ export default function Home() {
             </p>
             <div className="pointer-events-auto rise mt-8 flex flex-wrap gap-3" style={{ animationDelay: '.15s' }}>
               <Link href="#campaigns" className="btn-primary rounded-xl px-5 py-3 font-display text-[15px] font-semibold">Browse campaigns</Link>
-              <Link href="/new" className="btn-ghost rounded-xl px-5 py-3 font-display text-[15px] font-medium">Start a campaign</Link>
+              <Link href="/new" className="btn-ghost rounded-xl px-5 py-3 font-display text-[15px] font-medium max-sm:bg-ink/75 max-sm:backdrop-blur-md">Start a campaign</Link>
             </div>
-            <div className="rise mt-10 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[11.5px] text-dim" style={{ animationDelay: '.2s' }}>
+            <div className="rise mt-10 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[11.5px] text-dim max-sm:rounded-xl max-sm:border max-sm:border-white/[0.06] max-sm:bg-ink/80 max-sm:px-3.5 max-sm:py-3 max-sm:backdrop-blur-md" style={{ animationDelay: '.2s' }}>
               <span><span className="text-cyan">~127 ms</span> to lock a pledge</span>
               <span><span className="text-gold">~34 ms</span> to settle</span>
               <span><span className="text-refund">~119 ms</span> to refund</span>

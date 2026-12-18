@@ -16,7 +16,7 @@ start() {
 stop() { for n in B C; do [ -f "$ROOT/$n/pid" ] && kill "$(cat "$ROOT/$n/pid")" 2>/dev/null && echo "$n stopped" || true; done; }
 status() {
   for p in 8237 8247; do
-    curl -s -X POST -H 'content-type: application/json' -d '{"id":1,"jsonrpc":"2.0","method":"node_info","params":[{}]}' "http://127.0.0.1:$p" \
+    { curl -s -m 5 -X POST -H 'content-type: application/json' -d '{"id":1,"jsonrpc":"2.0","method":"node_info","params":[{}]}' "http://127.0.0.1:$p" || true; } \
       | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=JSON.parse(s).result;console.log(process.argv[1],r.version,"channels",parseInt(r.channel_count),"peers",parseInt(r.peers_count))}catch{console.log(process.argv[1],"down")}})' "$p"
   done
 }

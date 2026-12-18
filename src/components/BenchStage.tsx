@@ -121,7 +121,7 @@ function Hud({ snap, phase }: { snap: CampaignSnapshot; phase: BenchPhase }) {
       </div>
 
       {/* bottom-left numbers */}
-      <div className="absolute bottom-0 left-0 p-5 lg:p-7">
+      <div className="absolute bottom-0 left-0 p-5 lg:p-7 max-sm:m-3 max-sm:rounded-xl max-sm:border max-sm:border-white/[0.06] max-sm:bg-ink/75 max-sm:p-4 max-sm:backdrop-blur-md">
         <div className="eyebrow">{success ? 'Settled to creator' : failing ? 'Held, now returning' : 'Held in hold invoices'}</div>
         <div className="mt-1 flex items-baseline gap-2.5">
           <span className={`font-display text-[44px] font-semibold leading-none tabular lg:text-[56px] ${success ? 'text-gold' : failing ? 'text-refund/90' : 'text-fg'}`}>{ckb(held, 1)}</span>

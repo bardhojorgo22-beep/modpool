@@ -11,7 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "shots": "node scripts/shots.mjs",
-    "live:e2e": "node --experimental-strip-types scripts/live-e2e.ts"
+    "live:e2e": "node scripts/live-e2e.mjs"
   },
   "dependencies": {
     "next": "^16.5.3",

@@ -41,18 +41,18 @@ export function ModeBadge({ compact = false }: { compact?: boolean }) {
   if (MODE === 'demo') {
     return (
       <span title="Demo mode: pledges, invoices and settlement are simulated in your browser. No real Fiber payments happen on this page."
-        className="sim-stripes inline-flex items-center gap-2 rounded-full border border-[#ffbe5c]/50 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ffcf85]">
+        className="sim-stripes inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#ffbe5c]/50 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#ffcf85]">
         <span className="h-1.5 w-1.5 rounded-full bg-[#ffbe5c]" />
-        Simulated{!compact && <span className="font-normal normal-case tracking-normal text-[#ffcf85]/75">· demo mode, no real payments</span>}
+        Simulated{!compact && <span className="hidden font-normal normal-case tracking-normal text-[#ffcf85]/75 sm:inline">· demo mode, no real payments</span>}
       </span>
     );
   }
   const ok = st?.ok;
   return (
     <span title={ok ? `fnn ${st?.version} · creator ${st?.creatorPubkey?.slice(0, 10)}… · backer ${st?.backerPubkey?.slice(0, 10)}…` : st?.error ?? 'checking nodes…'}
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] ${ok ? 'border-mint/40 bg-mint/[0.06] text-mint' : 'border-refund/40 bg-refund/[0.06] text-refund'}`}>
+      className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] ${ok ? 'border-mint/40 bg-mint/[0.06] text-mint' : 'border-refund/40 bg-refund/[0.06] text-refund'}`}>
       <span className="relative flex h-1.5 w-1.5"><span className={`absolute inset-0 rounded-full ${ok ? 'bg-mint ping-soft' : 'bg-refund'}`} /><span className={`relative h-1.5 w-1.5 rounded-full ${ok ? 'bg-mint' : 'bg-refund'}`} /></span>
-      {ok ? 'Live' : 'Live · nodes offline'}{!compact && ok && <span className="font-normal normal-case tracking-normal text-mint/75">· Fiber testnet, real hold invoices</span>}
+      {ok ? 'Live' : 'Live · nodes offline'}{!compact && ok && <span className="hidden font-normal normal-case tracking-normal text-mint/75 sm:inline">· Fiber testnet, real hold invoices</span>}
     </span>
   );
 }
