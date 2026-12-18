@@ -163,7 +163,7 @@ Note: the "pledges held" line in this run was printed about 12 s after the pledg
 
 ## Unit tests (state machine + engine)
 
-`npx vitest run`: 24 tests in 2 files, all passing (`tests/machine.test.ts`, `tests/engine.test.ts`). They cover the Fiber status mapping, sticky final states, the all-or-nothing decision (including goal reached exactly at the deadline), unpaid invoices being withdrawn, a late pledge on a settled campaign, retry of a failing settle via the reconcile loop, the per-channel cap, and event ordering.
+`npx vitest run`: 32 tests in 2 files, all passing (`tests/machine.test.ts`, `tests/engine.test.ts`; run 2026-12-18 after the stretch merge). An earlier run, before the stretch merge, had 24 tests. They cover the Fiber status mapping, sticky final states, the all-or-nothing decision (including goal reached exactly at the deadline), unpaid invoices being withdrawn, a late pledge on a settled campaign, retry of a failing settle via the reconcile loop, the per-channel cap, and event ordering.
 
 ## Stage 1 stretch: approval mode, fresh-clone run (PASS)
 
